@@ -40,23 +40,35 @@ private slots:
         QTimer respond;
         int prompts = 0;
         connect(&respond, &QTimer::timeout, this, [&] {
-            if (auto input = qobject_cast<QInputDialog *>(QApplication::activeModalWidget()))
-                input->reject();
+            if (auto input = qobject_cast<QInputDialog *>(QApplication::activeModalWidget())) {
+                input->setTextValue(package.isEmpty() ? "Standalone" : "Managed");
+                input->accept();
+            }
             if (auto prompt = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
                 ++prompts;
                 prompt->button(prompts == 1 ? QMessageBox::No : QMessageBox::Yes)->click();
             }
         });
         respond.start(20);
-        QFocusEvent enter(QEvent::FocusIn, Qt::TabFocusReason);
+        // Reverse entry must land on Run selected, not a hidden campaign action.
+        QFocusEvent enter(QEvent::FocusIn, Qt::BacktabFocusReason);
         QApplication::sendEvent(surface, &enter);
-        QTest::keyClick(surface, Qt::Key_Tab);
-        QTest::keyClick(surface, Qt::Key_Tab);
         QTest::keyClick(surface, Qt::Key_Return);
         QCOMPARE(prompts, 1);
         QVERIFY(surface->isEnabled());
         QTest::mouseClick(surface, Qt::LeftButton, Qt::NoModifier, QPoint(surface->width() * 5 / 6, 36));
         QCOMPARE(prompts, 2);
+        QTRY_VERIFY(surface->isEnabled());
+        QTRY_VERIFY(output->toPlainText().contains("Freezing point verified"));
+
+        const int row = surface->height();
+        QTest::mouseClick(surface, Qt::LeftButton, Qt::NoModifier, QPoint(surface->width() / 2, row / 2));
+        QTRY_COMPARE(surface->height(), row * 2);
+        QVERIFY(output->toPlainText().isEmpty());
+        QCOMPARE(prompts, 2);
+        QTest::mouseClick(surface, Qt::LeftButton, Qt::NoModifier,
+                          QPoint(surface->width() / 6, row + row / 2));
+        QCOMPARE(prompts, 3);
         QTRY_VERIFY(surface->isEnabled());
         QTRY_VERIFY(output->toPlainText().contains("Freezing point verified"));
     }
