@@ -1,0 +1,9 @@
+name: testpipe
+namespace: dockpipeproject
+description: Inspect a configured project using the installed dashboard.
+docker_preflight: false
+steps:
+  - id: inspect
+    kind: host
+    cwd: repo
+    run: assets/scripts/inspect.sh

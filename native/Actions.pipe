@@ -1,0 +1,35 @@
+/// <summary>Issue one explorer intent per deliberate activation. The host confirms execution.</summary>
+public Class Actions {
+    public string Intent = "";
+    public int Sequence = 0;
+
+    public void Discover() {
+        Intent = "discover";
+        Sequence = Sequence + 1;
+    }
+
+    public void Create() {
+        Intent = "create";
+        Sequence = Sequence + 1;
+    }
+
+    public void Run() {
+        Intent = "run";
+        Sequence = Sequence + 1;
+    }
+
+    public void Resume() {
+        Intent = "next";
+        Sequence = Sequence + 1;
+    }
+
+    public void Retry() {
+        Intent = "retry";
+        Sequence = Sequence + 1;
+    }
+
+    public void Cancel() {
+        Intent = "cancel";
+        Sequence = Sequence + 1;
+    }
+}

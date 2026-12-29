@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Test results and evidence v1",
+  "type": "object",
+  "required": ["schema", "project", "results"],
+  "properties": {
+    "schema": {"const": 1},
+    "project": {"type": "string", "minLength": 1},
+    "context": {"type": "object", "additionalProperties": {"type": "string"}},
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["target", "test", "outcome", "evidence"],
+        "properties": {
+          "target": {"type": "string", "minLength": 1},
+          "test": {"type": "string", "minLength": 1},
+          "outcome": {"enum": ["passed", "failed", "skipped", "blocked", "timeout", "unknown"]},
+          "detail": {"type": "string"},
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["label", "text"],
+              "properties": {
+                "label": {"type": "string"},
+                "text": {"type": "string"}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

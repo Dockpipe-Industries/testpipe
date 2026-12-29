@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "revision": "example-1",
+  "project": "Temperature converter",
+  "report": "results.json",
+  "defaultTest": "freezing-point",
+  "tests": [
+    {
+      "id": "freezing-point",
+      "argv": ["/usr/bin/python3", "-B", "converter.py"],
+      "seconds": 5
+    }
+  ]
+}

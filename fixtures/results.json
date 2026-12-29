@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "project": "Temperature converter",
+  "results": [
+    {
+      "target": "linux",
+      "test": "boiling-point",
+      "outcome": "passed",
+      "detail": "Water at sea level",
+      "evidence": [{"label": "Observation", "text": "100 °C = 212 °F"}]
+    },
+    {
+      "target": "web",
+      "test": "negative-input",
+      "outcome": "failed",
+      "detail": "Formatting regression",
+      "evidence": [{"label": "Assertion", "text": "Expected −40, got 40"}]
+    }
+  ]
+}

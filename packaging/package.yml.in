@@ -1,0 +1,37 @@
+schema: 1
+name: testpipe
+kind: workflow
+namespace: dockpipeproject
+version: 0.1.0
+title: TestPipe
+test:
+  script: assets/scripts/test.sh
+standalone:
+  schema: 1
+  executable: assets/@EXECUTABLE@
+  sha256: "@SHA256@"
+  entries:
+    cli:
+      surface: qt-results-v1
+      args: [inspect]
+      permissions: [host-exec, read-report]
+    run:
+      surface: qt-results-v1
+      args: [run-default]
+      permissions: [host-exec, read-report, run-tests]
+    ui:
+      surface: web
+      args: [serve]
+      permissions: [host-exec, read-report, loopback]
+    interactive:
+      surface: web
+      args: [serve-local]
+      permissions: [host-exec, read-report, loopback, run-tests]
+    explorer:
+      surface: qt-results-v1
+      args: [explore]
+      permissions: [host-exec, read-report, run-tests, write-history]
+    web-explorer:
+      surface: web
+      args: [serve-explorer]
+      permissions: [host-exec, read-report, loopback, run-tests, write-history]

@@ -1,0 +1,11 @@
+public Class CampaignPolicy {
+    /// <summary>Identify terminal outcomes eligible for an explicit retry.</summary>
+    public bool Retryable(string outcome) {
+        return outcome == "failed" || outcome == "timeout" || outcome == "blocked" || outcome == "unknown";
+    }
+
+    /// <summary>Admit a case only on the selected revision while the campaign is active.</summary>
+    public bool CanRun(string selected, string current, bool cancelled) {
+        return !cancelled && selected != "" && selected == current;
+    }
+}

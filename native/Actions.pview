@@ -1,0 +1,16 @@
+use Kit from "PipeKit.Controls/Forms/Controls.pview";
+
+view ExplorerActions(model: Actions) theme(light: Kit.FilamentLight, dark: Kit.FilamentDark) {
+    Column(id: "actions") {
+        Row(id: "selection") {
+            Kit.AlternateAction(id: "discover", caption: "Discover", invoke: model.Discover);
+            Kit.AlternateAction(id: "create", caption: "New campaign", invoke: model.Create);
+            Kit.Action(id: "run", caption: "Run selected", invoke: model.Run);
+        }
+        Row(id: "campaign") {
+            Kit.Action(id: "resume", caption: "Run remaining", invoke: model.Resume);
+            Kit.AlternateAction(id: "retry", caption: "Retry failed", invoke: model.Retry);
+            Kit.AlternateAction(id: "cancel", caption: "Cancel campaign", invoke: model.Cancel);
+        }
+    }
+}

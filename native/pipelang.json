@@ -1,0 +1,14 @@
+{
+  "protocol": "pipelang.packages.v1",
+  "registry": "local",
+  "sdk_sha256": "fba28b0404371fe5b1da64ea4a4670aaea69515468f798a4d1e0275d7535e51b",
+  "dependencies": [
+    "PipeKit.Controls@0.1.0"
+  ],
+  "publishers": [
+    {
+      "name": "PipeKit.Controls",
+      "publisher": "pipekit"
+    }
+  ]
+}
