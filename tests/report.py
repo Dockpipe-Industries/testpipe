@@ -12,12 +12,16 @@ from testpipe import Evidence, Result, report
 
 expected = report("Thermal", [Result("local", "freeze", "passed", [Evidence("output", "0 C")])])
 assert json.loads(subprocess.check_output([sys.argv[2]])) == expected
-if shutil.which("go"):
-    env = dict(os.environ, GOWORK="off", GOPROXY="off")
-    raw = subprocess.check_output(["go", "run", "./example"], cwd=root / "sdk/go", env=env, timeout=90)
-    assert json.loads(raw) == expected
 with tempfile.TemporaryDirectory() as directory:
     work = Path(directory)
+    if shutil.which("go"):
+        env = dict(os.environ, GOWORK="off", GOPROXY="off")
+        consumer = work / "consumer"
+        shutil.copytree(root / "sdk/go", consumer)
+        subprocess.run(["go", "mod", "init", "github.com/Dockpipe-Industries/testpipe/sdk/go"],
+                       cwd=consumer, env=env, check=True, timeout=10)
+        raw = subprocess.check_output(["go", "run", "./example"], cwd=consumer, env=env, timeout=90)
+        assert json.loads(raw) == expected
     project = work / "project.json"
     project.write_text(json.dumps(dict(schema=1, project="Thermal", report="results.json")))
     results = work / "results.json"

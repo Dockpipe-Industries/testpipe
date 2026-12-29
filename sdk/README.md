@@ -8,7 +8,8 @@ redact sensitive output before saving. Inspect the configuration with
 - Python users can add sdk/python to the import path and serialize the result
   of `testpipe.report(project, results)` with json.dump. See tests/report.py.
 - C++17 consumers include cpp/report.hpp and nlohmann/json. See tests/report.cpp.
-- Go users can use the local sdk/go module. See go/example for a streaming writer.
+- Copy go/report.go into a testpipe package in your Go module. Update the
+  import path in go/example to match your module. The example writes to stdout.
 - Playwright accepts the path to playwright/reporter.cjs in its reporter list,
   with options `{project: "Thermal", outputFile: "results.json"}`. A retry
   replaces the last outcome for its test ID.
