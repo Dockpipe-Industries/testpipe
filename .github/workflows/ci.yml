@@ -111,12 +111,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {runner: ubuntu-24.04, check: test}
-          - {runner: windows-2022, check: test-windows}
-          - {runner: macos-15, check: test-macos}
+          - {runner: ubuntu-24.04, check: test, host: linux, arch: linux_gcc_64, kit: gcc_64}
+          - {runner: windows-2022, check: test-windows, host: windows, arch: win64_msvc2022_64, kit: msvc2022_64}
+          - {runner: macos-15, check: test-macos, host: mac, arch: clang_64, kit: macos}
     name: ${{ matrix.check }}
+    env:
+      PYTHONUTF8: "1"
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -132,7 +134,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libsdl2-dev
+          sudo apt-get install -y libsdl2-dev libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev libxcb-cursor0
           cmake -S portable -B native -DCMAKE_BUILD_TYPE=Release
       - name: Build with Apple Clang
         if: runner.os == 'macOS'
@@ -166,6 +168,71 @@ jobs:
           for suite in test package native_command native_widgets adapter_text explorer report; do
             "$interpreter" "tests/$suite.py" "$binary"
           done
+      - name: Check out the generic package host
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Dockpipe-Industries/dockpipe
+          ref: 18440f8cbc065eef1dff339cb5b3c8bd3e167a36
+          path: .ci/host
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.26.12'
+          cache: false
+      - name: Build the host CLI and exercise the installed package
+        run: |
+          interpreter=python3
+          binary=native/testpipe
+          cli=.ci/dockpipe
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            interpreter=python
+            binary=native/Release/testpipe.exe
+            cli=.ci/dockpipe.exe
+          fi
+          go -C .ci/host build -o "../$(basename "$cli")" ./src/cmd
+          "$interpreter" tests/managed.py "$binary" "$PWD/$cli"
+          "$interpreter" tests/explorer.py "$binary" "$PWD/$cli"
+      - name: Install the desktop Qt ABI
+        shell: python
+        env:
+          AQT_HOST: ${{ matrix.host }}
+          AQT_ARCH: ${{ matrix.arch }}
+          QT_DIRECTORY: ${{ matrix.kit }}
+        run: |
+          import os
+          from pathlib import Path
+          import subprocess
+          import sys
+
+          root = Path(os.environ['RUNNER_TEMP'])
+          env = root / 'qt-installer'
+          subprocess.run([sys.executable, '-m', 'venv', str(env)], check=True)
+          python = env / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
+          subprocess.run([python, '-m', 'pip', 'install', 'aqtinstall==3.3.0'], check=True)
+          subprocess.run([python, '-m', 'aqt', 'install-qt', os.environ['AQT_HOST'],
+                          'desktop', '6.10.3', os.environ['AQT_ARCH'], '--outputdir', root / 'Qt'],
+                         check=True, timeout=1200)
+          qt = root / 'Qt/6.10.3' / os.environ['QT_DIRECTORY']
+          with open(os.environ['GITHUB_PATH'], 'a', encoding='utf-8') as stream:
+              print(qt / 'bin', file=stream)
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as stream:
+              print('CMAKE_PREFIX_PATH=' + str(qt), file=stream)
+      - name: Build the desktop display SDK and native package module
+        run: |
+          app=.ci/host/src/dockpipe-app
+          cmake -S "$app/display-sdk" -B .ci/sdk-build
+          cmake --install .ci/sdk-build --config Release --prefix "$PWD/.ci/prefix"
+          sdl=/usr
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            sdl="$PWD/portable/SDL2-2.30.11"
+          elif [[ "$RUNNER_OS" == macOS ]]; then
+            sdl="$PWD/portable"
+          fi
+          cmake -S "$app/pipeview-display" -B .ci/module -DCMAKE_BUILD_TYPE=Release \
+            -DDockPipeDisplaySDK_DIR="$PWD/.ci/prefix/lib/cmake/DockPipeDisplaySDK" \
+            -DPIPEVIEW_EXPORT="$PWD/portable" -DSDL_ROOT="$sdl"
+          cmake --build .ci/module --config Release --parallel 2
+          cmake --install .ci/module --config Release --prefix "$PWD/.ci/prefix"
       - name: Check browser workflows and native adapters
         if: runner.os == 'Linux'
         run: |
