@@ -1,0 +1,110 @@
+/// <summary>Native explorer bindings. Intent identifies a gesture, never an execution grant.</summary>
+public Class ExplorerForm {
+    public int Intent = 0;
+    public string Project = "";
+    public string Query = "";
+    public string Evidence = "";
+    public string Name = "";
+    public string Summary = "";
+
+    public void Present(string title, string summary, string evidence) {
+        Project = title;
+        Summary = summary;
+        Evidence = evidence;
+    }
+
+    public void Edit(int slot, string value) {
+        if (slot == 9)
+            Query = value;
+        if (slot == 20)
+            Name = value;
+    }
+
+    public void Discover() {
+        Intent = 1;
+    }
+
+    public void NewCampaign() {
+        Intent = 2;
+    }
+
+    public void RunSelected() {
+        Intent = 3;
+    }
+
+    public void Campaign() {
+        Intent = 4;
+    }
+
+    public void Remaining() {
+        Intent = 5;
+    }
+
+    public void Retry() {
+        Intent = 6;
+    }
+
+    public void Cancel() {
+        Intent = 7;
+    }
+
+    public void Pause() {
+        Intent = 8;
+    }
+
+    public void Search(string value) {
+        Query = value;
+    }
+
+    public void All() {
+        Intent = 10;
+    }
+
+    public void Passed() {
+        Intent = 11;
+    }
+
+    public void Issues() {
+        Intent = 12;
+    }
+
+    public void Pending() {
+        Intent = 13;
+    }
+
+    public void Skipped() {
+        Intent = 14;
+    }
+
+    public void Output() {
+        Intent = 15;
+    }
+
+    public void Changes() {
+        Intent = 16;
+    }
+
+    public void Back() {
+        Intent = 18;
+    }
+
+    public void Approve() {
+        Intent = 19;
+    }
+
+    public void Rename(string value) {
+        Name = value;
+    }
+
+    public void SelectAll() {
+        Intent = 21;
+    }
+
+    public void Earlier() {
+        Intent = 22;
+    }
+
+    public void Later() {
+        Intent = 23;
+    }
+}

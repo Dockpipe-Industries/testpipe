@@ -18,7 +18,7 @@ with tempfile.TemporaryDirectory() as temporary:
     env = dict(os.environ, DOCKPIPE_PACKAGES_ROOT=str(work / "store"),
                DOCKPIPE_GLOBAL_ROOT=str(work / "global"), XDG_STATE_HOME=str(work / "state"),
                XDG_CACHE_HOME=str(work / "cache"))
-    package = "qualification-dashboard"
+    package = "testpipe"
     source = work / package
     project = work / "example Ω"
     config = project / "project.json"
@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory() as temporary:
         return subprocess.check_output(args, cwd=work, env=env, timeout=30)
 
     invoke(sys.executable, root / "fixtures/configure.py", project)
-    invoke(sys.executable, root / "packaging/stage.py", binary, source)
+    invoke(binary.with_name("testpipe-package" + binary.suffix), binary, source)
     invoke(dockpipe, "package", "compile", "workflow", "--workdir", work, "--from", source)
     entries = json.loads(invoke(dockpipe, "package", "launch", "--describe", package))["entries"]
     assert entries["cli"]["surface"] == "qt-results-v1"

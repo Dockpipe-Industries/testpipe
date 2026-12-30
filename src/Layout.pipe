@@ -1,0 +1,117 @@
+module TestPipe.Matrix;
+
+extern C {
+    include "Frame.h";
+    opaque Frame;
+    void PVPanel(Ptr<Frame> frame, float x, float y, float width, float height, float radius, cint role);
+    void PVControl(Ptr<Frame> frame, cint index, float x, float y, float width, float height, cint style);
+    void PVLabel(Ptr<Frame> frame, cint index, float x, float y, float width, cint size, cint face, cint ink);
+    void PVRegion(Ptr<Frame> frame, cint index, float x, float y, float width, float height);
+}
+
+public Class Layout {
+    /// <summary>Arrange the compiled form, its data regions and model-owned popovers in logical pixels.</summary>
+    public static cint Draw(Ptr<Frame> frame, float width, float height, cint menu) {
+        if (width < 560.0 || height < 520.0)
+            return 2;
+        PVPanel(frame, 0.0, 0.0, width, height, 0.0, 3);
+        float margin = 24.0;
+        float top = 90.0;
+        float commandTop = 29.0;
+        float right = width - margin;
+        float nameWidth = width - 460.0;
+        if (width < 830.0) {
+            commandTop = 77.0;
+            top = 125.0;
+            nameWidth = width - 48.0;
+        }
+        PVLabel(frame, 20, margin, 23.0, width - 48.0, 11, 1, 3);
+        PVLabel(frame, 0, margin, 43.0, nameWidth, 25, 1, 1);
+        PVControl(frame, 1, right - 390.0, commandTop, 74.0, 36.0, 0);
+        PVControl(frame, 2, right - 302.0, commandTop, 190.0, 36.0, 1);
+        PVControl(frame, 3, right - 96.0, commandTop, 96.0, 36.0, 2);
+        float pitch = (width - 36.0) * 0.16666666666666666;
+        float cardHeight = 78.0;
+        if (width < 830.0)
+            cardHeight = 63.0;
+        cint metric = 4;
+        float x = margin;
+        while (metric < 10) {
+            PVControl(frame, metric, x, top, pitch - 12.0, cardHeight, 3);
+            metric = metric + 1;
+            x = x + pitch;
+        }
+        top = top + cardHeight + 16.0;
+        float available = height - top - 22.0;
+        float body = width - 402.0;
+        float inspectorX = body + 38.0;
+        float inspectorY = top;
+        float inspectorHeight = available;
+        float inspectorWidth = 340.0;
+        if (width < 930.0) {
+            body = width - 48.0;
+            inspectorX = margin;
+            inspectorWidth = body;
+            inspectorHeight = available * 0.38;
+            if (inspectorHeight < 158.0)
+                inspectorHeight = 158.0;
+            if (height < 615.0)
+                inspectorHeight = 84.0;
+            available = available - inspectorHeight - 12.0;
+            inspectorY = top + available + 12.0;
+        }
+        PVPanel(frame, margin, top, body, available, 18.0, 0);
+        PVControl(frame, 10, 39.0, top + 15.0, 70.0, 36.0, 4);
+        PVControl(frame, 11, 121.0, top + 15.0, 74.0, 36.0, 4);
+        PVControl(frame, 12, 207.0, top + 15.0, body - 198.0, 36.0, 5);
+        float gridHeight = available - 111.0;
+        if (gridHeight < 114.0)
+            gridHeight = available - 82.0;
+        PVRegion(frame, 13, 39.0, top + 63.0, body - 30.0, gridHeight);
+        if (available >= 225.0)
+            PVLabel(frame, 21, 39.0, top + available - 32.0, body - 30.0, 13, 0, 4);
+        PVPanel(frame, inspectorX, inspectorY, inspectorWidth, inspectorHeight, 18.0, 0);
+        if (inspectorHeight < 100.0) {
+            float half = inspectorWidth * 0.45;
+            PVLabel(frame, 23, inspectorX + 15.0, inspectorY + 16.0, half - 25.0, 16, 1, 1);
+            PVLabel(frame, 24, inspectorX + 15.0, inspectorY + 48.0, half - 25.0, 12, 1, 2);
+            PVRegion(frame, 14, inspectorX + half, inspectorY + 8.0, inspectorWidth - half - 90.0, 68.0);
+            PVControl(frame, 15, right - 76.0, inspectorY + 24.0, 61.0, 36.0, 0);
+        } else {
+            PVLabel(frame, 22, inspectorX + 19.0, inspectorY + 29.0, 144.0, 11, 1, 3);
+            PVControl(frame, 15, right - 79.0, inspectorY + 18.0, 61.0, 36.0, 0);
+            float inset = inspectorX + 19.0;
+            float textWidth = inspectorWidth - 38.0;
+            float logTop = inspectorY + 158.0;
+            if (width < 930.0)
+                textWidth = inspectorWidth * 0.45 - 30.0;
+            PVLabel(frame, 23, inset, inspectorY + 68.0, textWidth, 18, 1, 1);
+            PVLabel(frame, 24, inset, inspectorY + 101.0, textWidth, 13, 1, 2);
+            PVLabel(frame, 25, inset, inspectorY + 129.0, textWidth, 13, 0, 4);
+            if (width < 930.0) {
+                inset = inspectorX + inspectorWidth * 0.45;
+                textWidth = inspectorWidth * 0.55 - 18.0;
+                logTop = inspectorY + 61.0;
+            }
+            PVRegion(frame, 14, inset, logTop, textWidth, inspectorY + inspectorHeight - logTop - 18.0);
+        }
+        if (menu == 1) {
+            PVPanel(frame, right - 305.0, commandTop + 40.0, 196.0, 89.0, 12.0, 1);
+            PVControl(frame, 16, right - 299.0, commandTop + 46.0, 184.0, 36.0, 4);
+            PVControl(frame, 17, right - 299.0, commandTop + 87.0, 184.0, 36.0, 4);
+        }
+        if (menu == 2 || menu == 3) {
+            float left = width * 0.5 - 246.0;
+            float y = height * 0.5 - 103.0;
+            PVPanel(frame, 0.0, 0.0, width, height, 0.0, 2);
+            PVPanel(frame, left, y, 492.0, 206.0, 16.0, 1);
+            PVLabel(frame, 26, left + 22.0, y + 21.0, 448.0, 19, 1, 1);
+            PVLabel(frame, 27, left + 22.0, y + 58.0, 448.0, 13, 0, 4);
+            PVLabel(frame, 28, left + 22.0, y + 86.0, 448.0, 13, 0, 1);
+            PVLabel(frame, 29, left + 22.0, y + 110.0, 448.0, 12, 0, 4);
+            PVControl(frame, 18, left + 262.0, y + 148.0, 92.0, 36.0, 0);
+            PVControl(frame, 19, left + 366.0, y + 148.0, 104.0, 36.0, 2);
+        }
+        return 0;
+    }
+}

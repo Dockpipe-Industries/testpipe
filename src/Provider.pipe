@@ -1,0 +1,38 @@
+module TestPipe.Application;
+
+extern C {
+    include "Provider.h";
+    opaque Registration;
+    void NativeWindow(Ptr<Registration> owner, CString title, cint minWidth, cint minHeight, cint width, cint height);
+    void NativeAction(Ptr<Registration> owner, CString action);
+    void NativeSession(Ptr<Registration> owner, CString action);
+    cint NativePublish(Ptr<Registration> owner, CString name, CString surface);
+}
+
+public Class Provider {
+    /// <summary>Declare the installed application and the two compatible report entry points.</summary>
+    public static cint Register(Ptr<Registration> owner) {
+        NativeWindow(owner, "Qualification matrix", 560, 520, 1180, 740);
+        NativeAction(owner, "inspect");
+        NativeAction(owner, "run-default");
+        cint result = NativePublish(owner, "testpipe", "qt-results-v1");
+        if (result != 0)
+            return result;
+        cint legacy = NativePublish(owner, "qualification-dashboard", "qt-results-v1");
+        if (legacy != 0)
+            return legacy;
+        NativeWindow(owner, "TestPipe", 220, 110, 370, 270);
+        NativeAction(owner, "recent");
+        NativeAction(owner, "campaigns");
+        cint widgets = NativePublish(owner, "testpipe", "qt-results-v1");
+        if (widgets != 0)
+            return widgets;
+        NativeWindow(owner, "Test Explorer", 560, 540, 1180, 740);
+        NativeSession(owner, "explore");
+        cint explorer = NativePublish(owner, "testpipe", "qt-results-v1");
+        if (explorer != 0)
+            return explorer;
+        cint compatible = NativePublish(owner, "qualification-dashboard", "qt-results-v1");
+        return compatible;
+    }
+}

@@ -1,0 +1,36 @@
+module TestPipe.Application;
+
+extern C {
+    include "Document.h";
+    opaque Document;
+}
+
+public Class Latest {
+    /// <summary>Project the selected campaign history into a latest result per test.</summary>
+    public static cint Select(Ptr<Document> data, JsonDocument values, cint scope, cint state, cint name, cint revision) {
+        cint history = values.Field(state, "history");
+        cint count = values.Count(history);
+        cint length = values.ByteLength(name);
+        cint visible = values.Array();
+        cint results = values.Object();
+        cint index = 0;
+        while (index < count) {
+            cint row = values.Item(history, index);
+            cint campaign = values.Field(row, "campaign");
+            cint selected = values.Equal(campaign, name);
+            if (selected == 1) {
+                values.Replace(visible, -1, row);
+                cint version = values.Field(row, "revision");
+                cint current = values.Equal(version, revision);
+                if (length > 0 || current == 1) {
+                    cint result = values.Field(row, "result");
+                    cint id = values.Field(result, "test");
+                    values.Assign(results, id, result);
+                }
+            }
+            index = index + 1;
+        }
+        values.SetInteger(scope, "visible", visible);
+        return results;
+    }
+}

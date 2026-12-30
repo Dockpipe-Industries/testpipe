@@ -1,0 +1,30 @@
+module TestPipe.Application;
+
+extern C {
+    include "Document.h";
+    opaque Document;
+    cint AppAbsolute(Ptr<Document> data, cint path);
+}
+
+public Class Arguments {
+    /// <summary>Validate configured and adapter-expanded commands. Only the executable must be absolute.</summary>
+    public static cint Validate(Ptr<Document> data, JsonDocument values, cint argv) {
+        cint count = values.Count(argv);
+        if (count < 1 || count > 128)
+            return 2;
+        cint index = 0;
+        while (index < count) {
+            cint argument = values.Item(argv, index);
+            cint length = values.ByteLength(argument);
+            if (length < 0)
+                return 2;
+            if (index == 0) {
+                cint absolute = AppAbsolute(data, argument);
+                if (absolute != 1)
+                    return 2;
+            }
+            index = index + 1;
+        }
+        return 0;
+    }
+}

@@ -1,0 +1,112 @@
+module TestPipe.Application;
+
+extern C {
+    include "Scene.h";
+    opaque Scene;
+    cint UiCaption(Ptr<Scene> ui, cint id);
+    void UiPresent(Ptr<Scene> ui, cint title, cint summary, cint evidence);
+    void UiDescribe(Ptr<Scene> ui, cint label);
+    void UiPanel(Ptr<Scene> ui, cint x, cint y, cint width, cint height, cint role);
+    void UiLabel(Ptr<Scene> ui, cint x, cint y, cint width, cint size, cint face, cint ink, cint value);
+    void UiButton(Ptr<Scene> ui, cint id, cint x, cint y, cint width, cint style, cint label, cint active);
+    void UiLog(Ptr<Scene> ui, cint x, cint y, cint width, cint height, cint before, cint after, cint compare);
+    cint UiDifference(cint left, cint right);
+}
+
+public Class WorkbenchLog {
+    /// <summary>Display the chosen attempt, elapsed time and combined evidence or a diff against its predecessor.</summary>
+    public static cint Draw(Ptr<Scene> ui, JsonDocument values, cint model, cint sourceDocument, cint x, cint y) {
+        cint width = values.IntegerField(model, "inspectorWidth");
+        cint height = values.IntegerField(model, "inspectorHeight");
+        cint id = values.Field(model, "current");
+        cint entries = values.Field(model, "entries");
+        cint entry = values.Get(entries, id);
+        cint adapter = values.Field(entry, "adapter");
+        cint source = values.Field(entry, "source");
+        cint attempts = values.Field(model, "attempts");
+        cint indices = values.Get(attempts, id);
+        cint count = values.Size(indices);
+        cint offset = values.IntegerField(model, "attempt");
+        if (offset >= count) {
+            offset = count + -1;
+            if (offset < 0)
+                offset = 0;
+            values.SetInteger(model, "attempt", offset);
+        }
+        cint title = id;
+        if (id == 0)
+            title = values.Literal("Select a test");
+        cint caption = values.Literal("RUN HISTORY");
+        cint project = values.Field(model, "title");
+        UiPresent(ui, project, title, caption);
+        caption = UiCaption(ui, 17);
+        title = UiCaption(ui, 24);
+        UiLabel(ui, x, y, width + -100, 11, 1, 3, caption);
+        UiLabel(ui, x, y + 22, width, 18, 1, 1, title);
+        cint meta = values.Join(adapter, "   ", source);
+        cint output = values.Literal("No attempts recorded");
+        cint previous = 0;
+        if (count > 0) {
+            cint position = UiDifference(count, offset);
+            cint attempt = values.FormatInteger(position);
+            cint size = values.FormatInteger(count);
+            cint number = values.Join(attempt, " of ", size);
+            cint n = 0;
+            while (n < 2 && position > n) {
+                cint slot = UiDifference(position, n);
+                cint index = values.ItemOrMissing(indices, slot + -1);
+                cint key = values.Integer(index);
+                cint row = values.FieldItem(sourceDocument, "history", key);
+                cint result = values.Field(row, "result");
+                cint detail = values.Field(result, "detail");
+                cint evidence = values.Field(result, "evidence");
+                cint parts = values.Size(evidence);
+                cint i = 0;
+                while (i < parts && i < 64) {
+                    cint part = values.ItemOrMissing(evidence, i);
+                    cint text = values.Field(part, "text");
+                    detail = values.Join(detail, "\n", text);
+                    i = i + 1;
+                }
+                if (n == 0) {
+                    output = detail;
+                    cint elapsed = values.Field(row, "durationMs");
+                    cint duration = values.Decimal(elapsed);
+                    cint state = values.Field(result, "outcome");
+                    meta = values.Join(adapter, "   /   ", state);
+                    meta = values.Join(meta, "   /   ", duration);
+                    meta = values.Join(meta, " ms   /   ", number);
+                } else {
+                    previous = detail;
+                }
+                n = n + 1;
+            }
+        }
+        cint tabs = 71;
+        if (height < 190)
+            tabs = 48;
+        else
+            UiLabel(ui, x, y + 48, width, 12, 0, 4, meta);
+        cint earlier = UiCaption(ui, 22);
+        cint later = UiCaption(ui, 23);
+        cint right = x + width;
+        UiButton(ui, 22, right + -80, y + -6, 36, 0, earlier, 0);
+        UiButton(ui, 23, right + -40, y + -6, 36, 0, later, 0);
+        cint changes = values.IntegerField(model, "changes");
+        cint normal = 1;
+        if (changes != 0)
+            normal = 0;
+        cint log = UiCaption(ui, 15);
+        cint diff = UiCaption(ui, 16);
+        UiButton(ui, 15, x, y + tabs, 88, 4, log, normal);
+        UiButton(ui, 16, x + 96, y + tabs, 98, 4, diff, changes);
+        cint top = y + tabs + 44;
+        cint space = UiDifference(height, tabs + 44);
+        UiPanel(ui, x, top, width, space, 4);
+        UiLog(ui, x + 10, top + 8, width + -20, space + -16, previous, output, changes);
+        cint summary = values.Join(title, "\n", meta);
+        summary = values.Join(summary, "\n", output);
+        UiDescribe(ui, summary);
+        return 0;
+    }
+}

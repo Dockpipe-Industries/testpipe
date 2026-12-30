@@ -1,0 +1,51 @@
+module TestPipe.Application;
+
+extern C {
+    include "string";
+}
+
+public Class Observation {
+    /// <summary>Validate each imported observation and index the target and case independently of executable configuration.</summary>
+    public static cint Validate(JsonDocument values, cint positions, cint row, cint index) {
+        cint target = values.Field(row, "target");
+        cint test = values.Field(row, "test");
+        cint targetSize = values.ByteLength(target);
+        cint testSize = values.ByteLength(test);
+        if (targetSize < 1 || testSize < 1)
+            return 2;
+        // The length prefix keeps slashes in either component unambiguous.
+        cint lengthText = values.FormatInteger(targetSize);
+        cint prefix = values.Join(lengthText, ":", target);
+        cint key = values.Join(prefix, "/", test);
+        cint existing = values.Get(positions, key);
+        if (existing != 0)
+            return 3;
+        cint position = values.Number(index);
+        values.Assign(positions, key, position);
+        cint outcome = values.Field(row, "outcome");
+        cint passed = values.Matches(outcome, "passed");
+        cint failed = values.Matches(outcome, "failed");
+        cint blocked = values.Matches(outcome, "blocked");
+        cint timeout = values.Matches(outcome, "timeout");
+        cint skipped = values.Matches(outcome, "skipped");
+        cint unknown = values.Matches(outcome, "unknown");
+        if (passed + failed + blocked + timeout + skipped + unknown != 1)
+            return 4;
+        cint evidence = values.Field(row, "evidence");
+        cint count = values.Count(evidence);
+        if (count < 0)
+            return 5;
+        cint part = 0;
+        while (part < count) {
+            cint item = values.Item(evidence, part);
+            cint label = values.Field(item, "label");
+            cint text = values.Field(item, "text");
+            cint labelSize = values.ByteLength(label);
+            cint textSize = values.ByteLength(text);
+            if (labelSize < 0 || textSize < 0)
+                return 6;
+            part = part + 1;
+        }
+        return 0;
+    }
+}

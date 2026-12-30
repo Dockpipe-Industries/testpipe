@@ -1,0 +1,38 @@
+use Kit from "PipeKit.Controls/Forms/Controls.pview";
+
+view Qualification(model: Report) theme(light: Kit.DesktopLight, dark: Kit.DesktopDark) {
+    Column(id: "qualification") {
+        Row(id: "commands") {
+            Kit.Feedback(id: "name", message: bind model.Project);
+            Kit.AlternateAction(id: "project", caption: "Project", invoke: model.ToggleProject);
+            Kit.AlternateAction(id: "entry", caption: "Run  ·  Native", invoke: model.ToggleEntries);
+            Kit.Action(id: "launch", caption: "Launch", invoke: model.Launch);
+        }
+        Row(id: "totals") {
+            Kit.AlternateAction(id: "all", caption: "All results", invoke: model.All);
+            Kit.AlternateAction(id: "passed", caption: "Passed", invoke: model.Passed);
+            Kit.AlternateAction(id: "failed", caption: "Failed", invoke: model.Failed);
+            Kit.AlternateAction(id: "blocked", caption: "Blocked", invoke: model.Blocked);
+            Kit.AlternateAction(id: "timeout", caption: "Timeout", invoke: model.Timeout);
+            Kit.AlternateAction(id: "skipped", caption: "Skipped", invoke: model.Skipped);
+        }
+        Row(id: "tools") {
+            Kit.AlternateAction(id: "matrix", caption: "Matrix", invoke: model.Grid);
+            Kit.AlternateAction(id: "results", caption: "Results", invoke: model.List);
+            Kit.Field(id: "search", caption: "Search tests, targets or evidence", text: bind model.Query, edit: model.Search, feedback: "observations");
+        }
+        Row(id: "inspection") {
+            Kit.Feedback(id: "observations", message: bind model.Content);
+            Kit.Feedback(id: "proof", message: bind model.Evidence);
+        }
+        Kit.AlternateAction(id: "copy", caption: "Copy", invoke: model.Copy);
+        Row(id: "entries") {
+            Kit.AlternateAction(id: "inspect", caption: "Inspect results", invoke: model.Inspect);
+            Kit.AlternateAction(id: "run", caption: "Run  ·  Native", invoke: model.Run);
+        }
+        Row(id: "dialog") {
+            Kit.AlternateAction(id: "cancel", caption: "Cancel", invoke: model.Cancel);
+            Kit.Action(id: "accept", caption: "Reload", invoke: model.Accept);
+        }
+    }
+}

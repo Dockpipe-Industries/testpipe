@@ -1,0 +1,63 @@
+module TestPipe.Application;
+
+extern C {
+    include "Document.h";
+    opaque Document;
+    cint AppCall(Ptr<Document> data, CString handler, cint first, cint second, cint third);
+}
+
+public Class Catalog {
+    /// <summary>Build a fresh catalog, committing it only after all adapters succeed.</summary>
+    public static cint Build(Ptr<Document> data, JsonDocument values, cint scope, cint project, cint discover, cint unused) {
+        cint schema = values.Field(project, "schema");
+        cint version = values.Integer(schema);
+        cint title = values.Field(project, "project");
+        cint length = values.ByteLength(title);
+        if (version != 1 || length < 1)
+            return 20;
+        cint entries = values.Object();
+        cint display = values.Array();
+        values.SetInteger(scope, "entries", entries);
+        values.SetInteger(scope, "display", display);
+        cint tests = values.Field(project, "tests");
+        cint count = values.Count(tests);
+        if (tests != 0 && count < 0 || count > 512)
+            return 21;
+        cint i = 0;
+        while (i < count) {
+            cint test = values.Item(tests, i);
+            cint id = values.Field(test, "id");
+            cint kind = values.Literal("command");
+            values.SetField(test, "kind", kind);
+            cint status = AppCall(data, "register", test, id, 0);
+            if (status != 0)
+                return status;
+            i = i + 1;
+        }
+        if (discover == 1) {
+            cint adapters = values.Field(project, "adapters");
+            cint total = values.Count(adapters);
+            if (adapters != 0 && total < 0 || total > 16)
+                return 22;
+            cint suites = values.Object();
+            cint index = 0;
+            while (index < total) {
+                cint spec = values.Item(adapters, index);
+                cint suite = values.Field(spec, "id");
+                cint size = values.ByteLength(suite);
+                cint existing = values.Get(suites, suite);
+                if (size < 1 || existing != 0)
+                    return 23;
+                values.Assign(suites, suite, suite);
+                cint built = AppCall(data, "discover", spec, 0, 0);
+                if (built != 0)
+                    return built;
+                index = index + 1;
+            }
+        }
+        cint session = values.IntegerField(scope, "session");
+        values.SetField(session, "catalog", entries);
+        values.SetField(session, "public", display);
+        return 0;
+    }
+}

@@ -25,6 +25,7 @@ def verify(work, command):
         assert not request("view")["history"]
         catalog = request("discover")["catalog"]
         assert len(catalog) == len(adapters), catalog
+        assert all("argv" not in case for case in catalog)
         ids = [case["id"] for case in catalog]
         campaign = "Smoke"
         view = request("create", campaign=campaign, tests=ids)
@@ -109,7 +110,7 @@ test("navigation", async ({page}) => {
     if len(sys.argv) > 2:
         cli = Path(sys.argv[2]).resolve()
         os.environ.update(DOCKPIPE_PACKAGES_ROOT=str(work / "store"), DOCKPIPE_GLOBAL_ROOT=str(work / "global"))
-        subprocess.check_call([sys.executable, root / "packaging/stage.py", binary, work / "source"])
+        subprocess.check_call([binary.with_name("testpipe-package" + binary.suffix), binary, work / "source"])
         subprocess.check_call([cli, "package", "compile", "workflow", "--from", "source", "--workdir", "."], cwd=work)
         command = [cli, "package", "launch", "--config", path, "--allow",
                    "host-exec,read-report,run-tests,write-history", "testpipe", "explorer"]

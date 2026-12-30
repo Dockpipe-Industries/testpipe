@@ -1,0 +1,100 @@
+module TestPipe.Application;
+
+extern C {
+    include "Scene.h";
+    opaque Scene;
+    cint UiFieldText(Ptr<Scene> ui, cint id);
+    void UiSend(Ptr<Scene> ui, cint request);
+    void UiMessage(Ptr<Scene> ui, cint message);
+}
+
+public Class WorkbenchQueue {
+    /// <summary>Freeze the approved IDs and advance only after the previous request completes.</summary>
+    public static cint Advance(Ptr<Scene> ui, JsonDocument values, cint model, cint sourceDocument, cint action, cint resume) {
+        cint group = values.Field(model, "campaign");
+        cint named = values.Size(group);
+        cint request = values.Object();
+        cint verb = values.Literal("view");
+        if (action == 1)
+            verb = values.Literal("discover");
+        if (action == 2) {
+            verb = values.Literal("create");
+            group = UiFieldText(ui, 20);
+            cint length = values.Size(group);
+            if (length < 1)
+                return 1;
+            cint tests = values.Field(model, "queue");
+            values.SetField(request, "tests", tests);
+        }
+        if (action == 7)
+            verb = values.Literal("cancel");
+        if (action == 8)
+            verb = values.Literal("pause");
+        if (action == 3 || action == 5 || action == 6) {
+            if (resume == 0) {
+                if (action != 3 && named == 0)
+                    return 1;
+                cint selected = values.Field(model, "selected");
+                cint current = values.Field(model, "current");
+                cint ids = values.Field(model, "visible");
+                if (action != 3)
+                    ids = values.Field(model, "all");
+                cint size = values.Size(ids);
+                cint chosen = values.Size(selected);
+                cint latest = values.Field(model, "latest");
+                cint batch = values.Array();
+                cint i = 0;
+                while (i < size) {
+                    cint id = values.ItemOrMissing(ids, i);
+                    cint outcome = values.Get(latest, id);
+                    cint include = 0;
+                    if (action == 3) {
+                        cint found = values.Find(selected, id);
+                        cint same = values.Equal(current, id);
+                        if (found >= 0 || chosen == 0 && same == 1)
+                            include = 1;
+                    }
+                    if (action == 5 && outcome == 0)
+                        include = 1;
+                    if (action == 6 && outcome != 0) {
+                        cint passed = values.Matches(outcome, "passed");
+                        cint skipped = values.Matches(outcome, "skipped");
+                        if (passed + skipped == 0)
+                            include = 1;
+                    }
+                    if (include == 1)
+                        values.Append(batch, id);
+                    i = i + 1;
+                }
+                cint available = values.Size(batch);
+                if (available == 0)
+                    return 1;
+                values.SetField(model, "queue", batch);
+                values.SetInteger(model, "cursor", 0);
+                return 0;
+            }
+            cint queue = values.Field(model, "queue");
+            cint position = values.IntegerField(model, "cursor");
+            cint next = values.ItemOrMissing(queue, position);
+            if (next == 0)
+                return 0;
+            values.SetInteger(model, "cursor", position + 1);
+            values.SetField(model, "current", next);
+            values.SetField(request, "id", next);
+            verb = values.Literal("run");
+            if (action == 5)
+                verb = values.Literal("next");
+            if (action == 6)
+                verb = values.Literal("retry");
+        }
+        values.SetField(request, "action", verb);
+        values.SetField(request, "campaign", group);
+        values.SetInteger(model, "operation", action);
+        values.SetInteger(model, "busy", 1);
+        cint message = values.Literal("Working   /   ");
+        message = values.Join(message, "", verb);
+        UiMessage(ui, message);
+        UiSend(ui, request);
+        return 0;
+    }
+}

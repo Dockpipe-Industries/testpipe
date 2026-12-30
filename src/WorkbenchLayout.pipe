@@ -1,0 +1,192 @@
+module TestPipe.Application;
+
+extern C {
+    include "Scene.h";
+    opaque Scene;
+    cint UiCaption(Ptr<Scene> ui, cint id);
+    cint UiStatus(Ptr<Scene> ui);
+    cint UiFieldText(Ptr<Scene> ui, cint id);
+    void UiOverlay(Ptr<Scene> ui);
+    void UiPanel(Ptr<Scene> ui, cint x, cint y, cint width, cint height, cint role);
+    void UiLabel(Ptr<Scene> ui, cint x, cint y, cint width, cint size, cint face, cint ink, cint value);
+    void UiButton(Ptr<Scene> ui, cint id, cint x, cint y, cint width, cint style, cint label, cint active);
+    cint UiScroll(Ptr<Scene> ui, cint x, cint y, cint width, cint height, cint count, cint pitch);
+    cint UiDifference(cint left, cint right);
+    cint UiRatio(cint value, cint divisor);
+    cint UiCall(Ptr<Scene> ui, cint method, cint first, cint second);
+}
+
+public Class WorkbenchLayout {
+    /// <summary>Arrange the explorer, campaign menu and confirmation overlays in logical pixels.</summary>
+    public static cint Draw(Ptr<Scene> ui, JsonDocument values, cint model, cint sourceDocument, cint width, cint height) {
+        UiPanel(ui, 0, 0, width, height, 3);
+        cint title = UiCaption(ui, 0);
+        cint revision = values.Field(model, "revision");
+        cint header = values.Literal("T E S T P I P E    /    TEST EXPLORER");
+        if (width < 680)
+            header = values.Literal("TEST EXPLORER");
+        UiLabel(ui, 24, 19, width + -48, 11, 1, 3, header);
+        UiLabel(ui, 24, 39, width + -450, 23, 1, 1, title);
+        cint discover = UiCaption(ui, 1);
+        cint create = UiCaption(ui, 2);
+        cint run = UiCaption(ui, 3);
+        UiButton(ui, 1, width + -413, 24, 100, 0, discover, 0);
+        UiButton(ui, 2, width + -303, 24, 138, 0, create, 0);
+        UiButton(ui, 3, width + -155, 24, 131, 2, run, 0);
+        cint group = values.Field(model, "campaign");
+        cint named = values.Size(group);
+        if (named == 0)
+            group = UiCaption(ui, 4);
+        cint remaining = UiCaption(ui, 5);
+        cint retry = UiCaption(ui, 6);
+        cint pause = UiCaption(ui, 8);
+        cint cancel = UiCaption(ui, 7);
+        if (width < 720) {
+            remaining = values.Literal("Next");
+            retry = values.Literal("Retry");
+        }
+        cint button = 123;
+        if (width < 720)
+            button = 74;
+        cint groupWidth = UiDifference(width, button + button + 232);
+        UiButton(ui, 4, 24, 83, groupWidth, 1, group, 0);
+        cint start = groupWidth + 32;
+        UiButton(ui, 5, start, 83, button, 0, remaining, 0);
+        UiButton(ui, 6, start + button + 8, 83, button, 0, retry, 0);
+        UiButton(ui, 8, width + -184, 83, 76, 0, pause, 0);
+        UiButton(ui, 7, width + -100, 83, 76, 0, cancel, 0);
+        cint query = UiFieldText(ui, 9);
+        cint length = values.Size(query);
+        if (length == 0)
+            query = UiCaption(ui, 9);
+        cint searchWidth = width + -502;
+        cint tab = 86;
+        if (width < 800) {
+            if (length == 0)
+                query = values.Literal("Filter tests");
+            tab = 68;
+            searchWidth = width + -412;
+        }
+        UiButton(ui, 9, 24, 130, searchWidth, 5, query, 0);
+        cint x = searchWidth + 32;
+        cint filter = values.IntegerField(model, "filter");
+        cint index = 10;
+        while (index <= 14) {
+            cint caption = UiCaption(ui, index);
+            cint active = 0;
+            if (index == filter || filter == 0 && index == 10)
+                active = 1;
+            UiButton(ui, index, x, 130, tab, 4, caption, active);
+            index = index + 1;
+            x = x + tab + 4;
+        }
+        cint leftWidth = UiRatio(width, 2);
+        cint bottom = height + -38;
+        cint inspectorX = leftWidth + 54;
+        cint inspectorY = 198;
+        if (width < 900) {
+            leftWidth = width + -48;
+            bottom = UiRatio(height, 2);
+            if (bottom < 310)
+                bottom = 310;
+            inspectorX = 40;
+            inspectorY = bottom + 26;
+        }
+        cint rightWidth = UiDifference(width, inspectorX + 40);
+        cint detailHeight = UiDifference(height, inspectorY + 52);
+        UiPanel(ui, 24, 179, leftWidth, bottom + -179, 0);
+        UiPanel(ui, inspectorX + -16, inspectorY + -16, rightWidth + 32, detailHeight + 30, 0);
+        cint visible = values.Field(model, "visible");
+        cint selected = values.Field(model, "selected");
+        cint count = values.Size(visible);
+        cint marked = values.Size(selected);
+        cint cases = values.FormatInteger(count);
+        cint picks = values.FormatInteger(marked);
+        cint summary = values.Join(cases, " tests    /    ", picks);
+        if (count == 1)
+            summary = values.Join(cases, " test    /    ", picks);
+        summary = values.Join(summary, " selected", 0);
+        UiLabel(ui, 43, 194, leftWidth + -155, 13, 1, 4, summary);
+        cint select = UiCaption(ui, 21);
+        if (marked > 0 && marked == count)
+            select = values.Literal("Clear");
+        UiButton(ui, 21, leftWidth + -89, 184, 100, 4, select, 0);
+        cint rows = UiCall(ui, 3, leftWidth + -18, bottom);
+        values.SetInteger(model, "inspectorWidth", rightWidth);
+        values.SetInteger(model, "inspectorHeight", detailHeight);
+        cint log = UiCall(ui, 2, inspectorX, inspectorY);
+        cint message = UiStatus(ui);
+        cint notice = values.Size(message);
+        if (notice == 0) {
+            cint total = values.IntegerField(model, "total");
+            cint attempts = values.FormatInteger(total);
+            cint state = values.Field(model, "status");
+            message = values.Join(attempts, " attempts    /    ", revision);
+            if (total == 1)
+                message = values.Join(attempts, " attempt    /    ", revision);
+            message = values.Join(message, "    ", state);
+        }
+        UiLabel(ui, 26, height + -26, width + -52, 12, 0, 4, message);
+        cint modal = values.IntegerField(model, "modal");
+        if (modal == 0)
+            return 0;
+        UiOverlay(ui);
+        UiPanel(ui, 0, 0, width, height, 2);
+        cint left = UiRatio(width, 2);
+        left = left + -232;
+        cint top = UiRatio(height, 2);
+        top = top + -108;
+        cint back = UiCaption(ui, 18);
+        if (modal == 4) {
+            cint options = values.Field(model, "options");
+            cint items = values.Size(options);
+            UiPanel(ui, left, 76, 464, height + -152, 1);
+            cint choose = values.Literal("Campaigns");
+            UiLabel(ui, left + 20, 98, 260, 18, 1, 1, choose);
+            UiButton(ui, 18, left + 360, 90, 84, 0, back, 0);
+            cint option = UiScroll(ui, left, 140, 464, height + -230, items + 1, 42);
+            cint y = 140;
+            while (option <= items && y + 36 <= height + -84) {
+                cint label = UiCaption(ui, 4);
+                if (option > 0)
+                    label = values.ItemOrMissing(options, option + -1);
+                UiButton(ui, 3000 + option, left + 18, y, 428, 4, label, 0);
+                option = option + 1;
+                y = y + 42;
+            }
+            return 0;
+        }
+        UiPanel(ui, left, top, 464, 216, 1);
+        cint question = values.Literal("Run selected tests locally?");
+        cint confirm = UiCaption(ui, 19);
+        cint queue = values.Field(model, "queue");
+        cint amount = values.Size(queue);
+        cint quantity = values.FormatInteger(amount);
+        cint first = values.ItemOrMissing(queue, 0);
+        cint detail = values.Join(quantity, " selected   /   ", first);
+        if (modal == 1) {
+            question = values.Literal("Discover local tests?");
+            detail = values.Literal("Discovery can execute code from this project.");
+            confirm = UiCaption(ui, 1);
+        }
+        if (modal == 7) {
+            question = values.Literal("Cancel campaign?");
+            detail = values.Literal("The recorded history will be preserved.");
+            confirm = values.Literal("Cancel campaign");
+        }
+        if (modal == 2) {
+            question = UiCaption(ui, 2);
+            confirm = values.Literal("Create");
+            cint name = UiFieldText(ui, 20);
+            cint characters = values.Size(name);
+            if (characters == 0)
+                name = UiCaption(ui, 20);
+            UiButton(ui, 20, left + 22, top + 89, 420, 5, name, 0);
+        }
+        UiLabel(ui, left + 22, top + 21, 420, 20, 1, 1, question);
+        UiLabel(ui, left + 22, top + 55, 420, 13, 0, 4, detail);
+        UiButton(ui, 18, left + 200, top + 157, 84, 0, back, 0);
+        UiButton(ui, 19, left + 294, top + 157, 148, 2, confirm, 0);
+        return 0;
+    }
+}

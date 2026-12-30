@@ -1,0 +1,153 @@
+module TestPipe.Application;
+
+extern C {
+    include "Document.h";
+    opaque Document;
+    cint AppValidArguments(Ptr<Document> data, cint arguments);
+    cint AppProcess(Ptr<Document> data, cint arguments, cint seconds, cint completion);
+    cint AppCall(Ptr<Document> data, CString handler, cint first, cint second, cint third);
+}
+
+public Class Discover {
+    /// <summary>Collect tests from one explicitly configured suite using its bounded executable.</summary>
+    public static cint Collect(Ptr<Document> data, JsonDocument values, cint scope, cint spec, cint unused, cint reserved) {
+        cint kind = values.Field(spec, "kind");
+        cint suite = values.Field(spec, "id");
+        cint length = values.ByteLength(suite);
+        cint args = values.Field(spec, "argv");
+        cint valid = AppValidArguments(data, args);
+        cint limit = values.Field(spec, "seconds");
+        cint seconds = values.Integer(limit);
+        if (valid != 1 || seconds < 1 || seconds > 300 || length < 1 || length > 128)
+            return 26;
+        cint pipe = values.Matches(kind, "pipelang");
+        cint ctest = values.Matches(kind, "ctest");
+        cint go = values.Matches(kind, "go");
+        cint pytest = values.Matches(kind, "pytest");
+        cint unit = values.Matches(kind, "unittest");
+        cint browser = values.Matches(kind, "playwright");
+        cint cases = values.Field(spec, "cases");
+        cint package = values.Field(spec, "package");
+        if (package == 0)
+            package = values.Literal(".");
+        if (pipe == 0 || cases == 0) {
+            if (ctest + pipe == 1) {
+                values.Push(args, "--show-only=json-v1");
+            } else if (go == 1) {
+                cint size = values.ByteLength(package);
+                cint option = values.StartsWith(package, "-");
+                cint wildcard = values.Contains(package, "...");
+                if (size < 1 || option == 1 || wildcard == 1)
+                    return 27;
+                values.Push(args, "test");
+                values.Push(args, "-list");
+                values.Push(args, "^(Test|Example|Fuzz)");
+                values.Replace(args, -1, package);
+            } else if (pytest == 1) {
+                cint path = values.Field(spec, "path");
+                if (path == 0)
+                    path = values.Literal(".");
+                values.Push(args, "-m");
+                values.Push(args, "pytest");
+                values.Push(args, "--collect-only");
+                values.Push(args, "-q");
+                values.Push(args, "--");
+                values.Replace(args, -1, path);
+            } else if (unit == 1) {
+                values.Push(args, "-c");
+                values.Push(args, "import json, unittest\ndef ids(suite):\n    for item in suite:\n        if isinstance(item, unittest.TestSuite):\n            yield from ids(item)\n        else:\n            yield item.id()\nloader = unittest.TestLoader()\ncases = list(ids(loader.discover('.')))\nif loader.errors:\n    raise RuntimeError(loader.errors)\nprint(json.dumps(cases))");
+            } else if (browser == 1) {
+                values.Push(args, "test");
+                values.Push(args, "--list");
+                values.Push(args, "--reporter=json");
+            } else {
+                return 28;
+            }
+            cint completion = values.Object();
+            cint status = AppProcess(data, args, seconds, completion);
+            if (status != 0)
+                return 29;
+            cint output = values.Field(completion, "output");
+            if (go + pytest == 1) {
+                cases = AppCall(data, "lines", output, 0, 0);
+            } else {
+                cases = values.Parse(output);
+                if (ctest + pipe == 1) {
+                    cases = values.Field(cases, "tests");
+                    ctest = 1;
+                }
+                if (browser == 1) {
+                    cint errors = values.Field(cases, "errors");
+                    cint failed = values.Count(errors);
+                    if (failed != 0)
+                        return 30;
+                    cint suites = values.Field(cases, "suites");
+                    cint prefix = values.Literal("");
+                    cint collected = AppCall(data, "browser", spec, suites, prefix);
+                    return collected;
+                }
+            }
+        }
+        cint total = values.Count(cases);
+        if (total < 0 || total > 1024)
+            return 31;
+        cint index = 0;
+        while (index < total) {
+            cint name = values.Item(cases, index);
+            cint command = values.Field(spec, "argv");
+            cint includeCase = 1;
+            if (ctest == 1) {
+                name = values.Field(name, "name");
+                values.Push(command, "--no-tests=error");
+                values.Push(command, "--output-on-failure");
+                values.Push(command, "-R");
+                cint pattern = AppCall(data, "pattern", name, 1, 0);
+                values.Replace(command, -1, pattern);
+            } else if (go == 1) {
+                cint test = values.StartsWith(name, "Test");
+                cint example = values.StartsWith(name, "Example");
+                cint fuzz = values.StartsWith(name, "Fuzz");
+                cint space = values.Contains(name, " ");
+                cint tab = values.Contains(name, "\t");
+                if (test + example + fuzz == 0 || space + tab > 0)
+                    includeCase = 0;
+                values.Push(command, "test");
+                values.Push(command, "-json");
+                values.Push(command, "-count=1");
+                values.Push(command, "-run");
+                cint exact = AppCall(data, "pattern", name, 1, 0);
+                values.Replace(command, -1, exact);
+                values.Replace(command, -1, package);
+            } else {
+                if (pytest == 1) {
+                    cint node = values.Contains(name, "::");
+                    cint indent = values.StartsWith(name, " ");
+                    if (node == 0 || indent == 1)
+                        includeCase = 0;
+                    values.Push(command, "-m");
+                    values.Push(command, "pytest");
+                    values.Push(command, "-q");
+                    values.Push(command, "--");
+                }
+                if (unit == 1) {
+                    values.Push(command, "-m");
+                    values.Push(command, "unittest");
+                    values.Push(command, "-v");
+                }
+                values.Replace(command, -1, name);
+            }
+            if (includeCase == 1) {
+                cint item = values.Object();
+                values.SetField(item, "id", suite);
+                values.SetField(item, "kind", kind);
+                values.SetField(item, "seconds", limit);
+                values.SetField(item, "argv", command);
+                cint result = AppCall(data, "register", item, name, 0);
+                if (result != 0)
+                    return result;
+            }
+            index = index + 1;
+        }
+        return 0;
+    }
+}

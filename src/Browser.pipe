@@ -1,0 +1,76 @@
+module TestPipe.Application;
+
+extern C {
+    include "Document.h";
+    opaque Document;
+    cint AppCall(Ptr<Document> data, CString handler, cint first, cint second, cint third);
+}
+
+public Class Browser {
+    /// <summary>Walk Playwright suites, preserving source location and browser project identity.</summary>
+    public static cint Collect(Ptr<Document> data, JsonDocument values, cint scope, cint spec, cint suites, cint prefix) {
+        cint size = values.Count(suites);
+        if (size < 0)
+            return 32;
+        cint i = 0;
+        while (i < size) {
+            cint suite = values.Item(suites, i);
+            cint title = values.Field(suite, "title");
+            cint label = values.Join(prefix, "", title);
+            cint nested = values.Join(label, " ", 0);
+            cint children = values.Field(suite, "suites");
+            if (children != 0) {
+                cint status = AppCall(data, "browser", spec, children, nested);
+                if (status != 0)
+                    return status;
+            }
+            cint specs = values.Field(suite, "specs");
+            cint total = values.Count(specs);
+            cint j = 0;
+            while (j < total) {
+                cint item = values.Item(specs, j);
+                cint file = values.Field(item, "file");
+                cint number = values.Field(item, "line");
+                cint line = values.Decimal(number);
+                cint location = values.Join(file, ":", line);
+                cint escaped = AppCall(data, "pattern", file, 0, 0);
+                cint path = values.Join(escaped, ":", line);
+                cint test = values.Field(item, "title");
+                cint name = values.Join(nested, "", test);
+                cint literal = AppCall(data, "pattern", name, 0, 0);
+                cint pattern = values.Join(literal, "(?: @.*)?$", 0);
+                cint projects = values.Field(item, "tests");
+                cint count = values.Count(projects);
+                cint k = 0;
+                while (k < count) {
+                    cint project = values.Item(projects, k);
+                    cint browser = values.Field(project, "projectName");
+                    cint length = values.ByteLength(browser);
+                    cint id = name;
+                    cint argv = values.Field(spec, "argv");
+                    values.Push(argv, "test");
+                    values.Push(argv, "--workers=1");
+                    values.Push(argv, "--no-deps");
+                    values.Push(argv, "--reporter=json");
+                    values.Push(argv, "--grep");
+                    values.Replace(argv, -1, pattern);
+                    values.Replace(argv, -1, path);
+                    if (length > 0) {
+                        id = values.Join(browser, "/", name);
+                        cint flag = values.Join(0, "--project=", browser);
+                        values.Replace(argv, -1, flag);
+                    }
+                    cint command = values.Clone(spec);
+                    values.SetField(command, "argv", argv);
+                    cint result = AppCall(data, "register", command, id, location);
+                    if (result != 0)
+                        return result;
+                    k = k + 1;
+                }
+                j = j + 1;
+            }
+            i = i + 1;
+        }
+        return 0;
+    }
+}

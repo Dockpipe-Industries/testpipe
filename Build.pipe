@@ -1,0 +1,90 @@
+module TestPipe;
+
+extern C {
+    include "string";
+}
+
+/// <summary>Declare the portable build graph consumed by the PipeView project host.</summary>
+public Class Build {
+    public static cint Plan(JsonDocument values, cint project) {
+        cint command = values.Literal("testpipe");
+        cint desktop = values.Literal("testpipe-native");
+        values.SetField(project, "command", command);
+        values.SetField(project, "desktop", desktop);
+        cint packager = values.Literal("testpipe-package");
+        cint importer = values.Literal("testpipe-import");
+        values.SetField(project, "packager", packager);
+        values.SetField(project, "importer", importer);
+        cint transform = values.Literal("TestPipe.PipeLangReport.Import");
+        values.SetField(project, "transform", transform);
+        cint input = values.Literal("impact.json");
+        values.SetField(project, "defaultInput", input);
+
+        cint forms = values.Array();
+        values.Push(forms, "Report qualification_view");
+        values.Push(forms, "ExplorerForm explorer_view explorer");
+        values.SetField(project, "forms", forms);
+
+        cint controls = values.Array();
+        values.Push(controls, "Control");
+        values.Push(controls, "Panel");
+        values.Push(controls, "GridBand");
+        values.Push(controls, "GridViewport");
+        values.Push(controls, "SummaryCard");
+        values.Push(controls, "MatrixGrid");
+        values.Push(controls, "StatusCell");
+        values.Push(controls, "TreeGrid");
+        values.Push(controls, "LogViewer");
+        values.Push(controls, "DiffViewer");
+        values.SetField(project, "controls", controls);
+
+        cint presentation = values.Array();
+        values.Push(presentation, "TestPipe.Matrix.Layout.Draw layout_report");
+        values.Push(presentation, "TestPipe.Application.Projection.Bind");
+        values.Push(presentation, "TestPipe.Application.ReportInput.Resolve");
+        values.Push(presentation, "TestPipe.Application.Workbench.Change");
+        values.Push(presentation, "TestPipe.Application.WorkbenchData.Bind");
+        values.Push(presentation, "TestPipe.Application.WorkbenchQueue.Advance");
+        values.Push(presentation, "TestPipe.Application.WorkbenchLayout.Draw");
+        values.Push(presentation, "TestPipe.Application.WorkbenchLog.Draw");
+        values.Push(presentation, "TestPipe.Application.WorkbenchList.Draw");
+        values.SetField(project, "presentation", presentation);
+
+        cint provider = values.Literal("TestPipe.Application.Provider.Register");
+        values.SetField(project, "provider", provider);
+        cint workspace = values.Literal("TestPipe.Application.Workspace.Resolve");
+        values.SetField(project, "workspace", workspace);
+        cint commands = values.Array();
+        values.Push(commands, "TestPipe.Application.Application.Execute");
+        values.Push(commands, "TestPipe.Application.Arguments.Validate");
+        values.Push(commands, "TestPipe.Application.Observation.Validate");
+        values.SetField(project, "commands", commands);
+        cint session = values.Literal("TestPipe.Application.Explorer.Dispatch");
+        values.SetField(project, "session", session);
+
+        cint handlers = values.Array();
+        values.Push(handlers, "TestPipe.Application.Catalog.Build");
+        values.Push(handlers, "TestPipe.Application.Discover.Collect");
+        values.Push(handlers, "TestPipe.Application.Register.Add");
+        values.Push(handlers, "TestPipe.Application.Browser.Collect");
+        values.Push(handlers, "TestPipe.Application.Pattern.Quote");
+        values.Push(handlers, "TestPipe.Application.Lines.Collect");
+        values.Push(handlers, "TestPipe.Application.Campaign.Apply");
+        values.Push(handlers, "TestPipe.Application.Latest.Select");
+        values.Push(handlers, "TestPipe.Application.Attempt.Run");
+        values.Push(handlers, "TestPipe.Application.Outcome.Classify");
+        values.Push(handlers, "TestPipe.Application.Snapshot.Publish");
+        values.Push(handlers, "TestPipe.Application.Widgets.Project");
+        values.SetField(project, "handlers", handlers);
+
+        cint header = values.Literal("X-Dashboard");
+        cint marker = values.Literal("@REPORT@");
+        cint pages = values.Array();
+        values.Push(pages, "view.html");
+        values.Push(pages, "explorer_view.html");
+        values.SetField(project, "header", header);
+        values.SetField(project, "marker", marker);
+        values.SetField(project, "pages", pages);
+        return 0;
+    }
+}

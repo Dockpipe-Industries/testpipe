@@ -1,0 +1,64 @@
+module TestPipe.Application;
+
+extern C {
+    include "Document.h";
+    opaque Document;
+    cint AppCall(Ptr<Document> data, CString handler, cint first, cint second, cint third);
+}
+
+public Class Outcome {
+    /// <summary>Require positive evidence for runners that may exit successfully without running a test.</summary>
+    public static cint Classify(Ptr<Document> data, JsonDocument values, cint scope, cint entry, cint adapter, cint log) {
+        cint passed = values.Literal("passed");
+        cint skipped = values.Literal("skipped");
+        cint unknown = values.Literal("unknown");
+        cint browser = values.Matches(adapter, "playwright");
+        if (browser == 1) {
+            cint report = values.Parse(log);
+            cint stats = values.Field(report, "stats");
+            cint ignored = values.Field(stats, "skipped");
+            cint count = values.Integer(ignored);
+            if (count > 0)
+                return skipped;
+            cint expected = values.Field(stats, "expected");
+            cint flaky = values.Field(stats, "flaky");
+            cint successes = values.Integer(expected);
+            cint retries = values.Integer(flaky);
+            if (successes + retries != 1)
+                return unknown;
+            return passed;
+        }
+        cint go = values.Matches(adapter, "go");
+        if (go == 1) {
+            cint lines = AppCall(data, "lines", log, 0, 0);
+            cint size = values.Count(lines);
+            cint name = values.Field(entry, "name");
+            cint i = 0;
+            while (i < size) {
+                cint line = values.Item(lines, i);
+                cint event = values.Parse(line);
+                cint test = values.Field(event, "Test");
+                cint same = values.Equal(test, name);
+                if (same == 1) {
+                    cint action = values.Field(event, "Action");
+                    cint skip = values.Matches(action, "skip");
+                    cint success = values.Matches(action, "pass");
+                    if (skip == 1)
+                        return skipped;
+                    if (success == 1)
+                        return passed;
+                }
+                i = i + 1;
+            }
+            return unknown;
+        }
+        cint pytest = values.Matches(adapter, "pytest");
+        cint unit = values.Matches(adapter, "unittest");
+        cint pySkip = values.Contains(log, "1 skipped");
+        cint unitSkip = values.Contains(log, "OK (skipped=1)");
+        cint nativeSkip = values.Contains(log, "***Skipped");
+        if (pytest == 1 && pySkip == 1 || unit == 1 && unitSkip == 1 || nativeSkip == 1)
+            return skipped;
+        return passed;
+    }
+}

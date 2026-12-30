@@ -1,0 +1,68 @@
+module TestPipe.Application;
+
+extern C {
+    include "string";
+}
+
+/// <summary>Describe the Files action and select the configured suite containing a workspace item.</summary>
+public Class Workspace {
+    public static cint Resolve(JsonDocument values, cint config, cint relative, cint filename, cint output) {
+        if (config == 0) {
+            cint package = values.Literal("testpipe");
+            cint entry = values.Literal("explorer");
+            cint action = values.Literal("testpipe.explorer");
+            cint title = values.Literal("Test Explorer");
+            cint grants = values.Literal("host-exec,read-report,run-tests,write-history");
+            cint names = values.Array();
+            values.Push(names, "tests.json");
+            values.Push(names, "project.json");
+            values.SetField(output, "package", package);
+            values.SetField(output, "entry", entry);
+            values.SetField(output, "action", action);
+            values.SetField(output, "title", title);
+            values.SetField(output, "allow", grants);
+            values.SetField(output, "names", names);
+            return 0;
+        }
+        cint schema = values.Field(config, "schema");
+        cint version = values.Integer(schema);
+        cint title = values.Field(config, "project");
+        cint length = values.ByteLength(title);
+        cint tests = values.Field(config, "tests");
+        cint explicitCount = values.Count(tests);
+        cint adapters = values.Field(config, "adapters");
+        cint count = values.Count(adapters);
+        if (version != 1 || length < 1 || explicitCount < 0 && count < 0)
+            return 1;
+        cint size = values.ByteLength(relative);
+        if (size == 0)
+            return 0;
+        cint filter = filename;
+        cint index = 0;
+        while (index < count) {
+            cint item = values.Item(adapters, index);
+            cint path = values.Field(item, "path");
+            cint pathSize = values.ByteLength(path);
+            cint dotted = values.StartsWith(path, "./");
+            if (dotted == 1) {
+                path = values.Slice(path, 2, pathSize);
+                pathSize = pathSize + -2;
+            }
+            if (pathSize > 0 && pathSize <= size) {
+                cint prefix = values.Slice(relative, 0, pathSize);
+                cint same = values.Equal(path, prefix);
+                cint boundary = 1;
+                if (size > pathSize)
+                    boundary = values.ByteAt(relative, pathSize);
+                if (same == 1 && (size == pathSize || boundary == 47)) {
+                    cint suite = values.Field(item, "id");
+                    filter = values.Join(suite, "/", 0);
+                    index = count;
+                }
+            }
+            index = index + 1;
+        }
+        values.SetField(output, "filter", filter);
+        return 0;
+    }
+}

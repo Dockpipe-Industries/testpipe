@@ -1,0 +1,54 @@
+module TestPipe.Application;
+
+extern C {
+    include "Collection.h";
+    opaque Collection;
+    void BindField(Ptr<Collection> model, cint slot, CString key);
+    void BindState(Ptr<Collection> model, cint slot, CString value, cint rgb, cint mark, cint priority);
+    void BindText(Ptr<Collection> model, cint slot, CString value);
+    void BindSession(Ptr<Collection> model, CString action);
+    void BindWidget(Ptr<Collection> model, CString name, CString action);
+    void BindCommands(Ptr<Collection> model, CString title, CString load, CString execute);
+}
+
+public Class Projection {
+    /// <summary>Map the evidence schema and status precedence to the PipeView collection control.</summary>
+    public static cint Bind(Ptr<Collection> model) {
+        BindCommands(model, "TestPipe", "inspect", "run-default");
+        BindSession(model, "explore");
+        BindWidget(model, "testpipe.results", "recent");
+        BindWidget(model, "testpipe.campaigns", "campaigns");
+        BindField(model, 0, "project");
+        BindField(model, 1, "results");
+        BindField(model, 2, "target");
+        BindField(model, 3, "test");
+        BindField(model, 4, "outcome");
+        BindField(model, 5, "detail");
+        BindField(model, 6, "evidence");
+        BindField(model, 7, "label");
+        BindField(model, 8, "text");
+        BindState(model, 0, "", 7646463, 0, 0);
+        BindState(model, 1, "passed", 5691831, 1, 0);
+        BindState(model, 2, "failed", 16742783, 2, 1);
+        BindState(model, 3, "blocked", 16760661, 5, 0);
+        BindState(model, 4, "timeout", 13407743, 4, 0);
+        BindState(model, 5, "skipped", 9806262, 3, 0);
+        BindText(model, 0, " targets    /    ");
+        BindText(model, 1, " tests    /    ");
+        BindText(model, 2, " results");
+        BindText(model, 3, "Status       Target                        Test");
+        BindText(model, 4, "No matching results");
+        BindText(model, 5, "T E S T P I P E     /     Q U A L I F I C A T I O N   M A T R I X");
+        BindText(model, 6, "E V I D E N C E");
+        BindText(model, 7, "Inspect results");
+        BindText(model, 8, "Run  ·  Native");
+        BindText(model, 9, "Run the default test locally?");
+        BindText(model, 10, "Project");
+        BindText(model, 11, "This runs the configured command with your local permissions.");
+        BindText(model, 12, "Cancel");
+        BindText(model, 13, "Run test");
+        BindText(model, 14, "Reload");
+        BindText(model, 15, "Working…");
+        return 0;
+    }
+}

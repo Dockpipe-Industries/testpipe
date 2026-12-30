@@ -1,0 +1,86 @@
+module TestPipe;
+
+extern C {
+    include "string";
+}
+
+/// <summary>Stage only the command and its explicit permission declarations for DockPipe.</summary>
+public Class Package {
+    public static cint Stage(JsonDocument values, cint output, cint windows, cint digest) {
+        cint size = values.ByteLength(digest);
+        if (size != 64)
+            return 1;
+        cint binary = values.Literal("testpipe");
+        if (windows == 1)
+            values.AppendText(binary, ".exe");
+        cint asset = values.Join(0, "assets/", binary);
+        values.SetField(output, "payload", asset);
+
+        cint manifest = values.Literal("");
+        values.AppendText(manifest, "schema: 1\n");
+        values.AppendText(manifest, "name: testpipe\n");
+        values.AppendText(manifest, "kind: workflow\n");
+        values.AppendText(manifest, "namespace: dockpipeproject\n");
+        values.AppendText(manifest, "version: 0.1.0\n");
+        values.AppendText(manifest, "title: TestPipe\n");
+        values.AppendText(manifest, "standalone:\n");
+        values.AppendText(manifest, "  schema: 1\n");
+        values.AppendText(manifest, "  executable: assets/");
+        cint nameSize = values.ByteLength(binary);
+        values.AppendRange(manifest, binary, 0, nameSize);
+        values.AppendText(manifest, "\n");
+        values.AppendText(manifest, "  sha256: \"");
+        values.AppendRange(manifest, digest, 0, size);
+        values.AppendText(manifest, "\"\n");
+        values.AppendText(manifest, "  entries:\n");
+        values.AppendText(manifest, "    cli:\n");
+        values.AppendText(manifest, "      surface: qt-results-v1\n");
+        values.AppendText(manifest, "      args: [inspect]\n");
+        values.AppendText(manifest, "      permissions: [host-exec, read-report]\n");
+        values.AppendText(manifest, "    run:\n");
+        values.AppendText(manifest, "      surface: qt-results-v1\n");
+        values.AppendText(manifest, "      args: [run-default]\n");
+        values.AppendText(manifest, "      permissions: [host-exec, read-report, run-tests]\n");
+        values.AppendText(manifest, "    ui:\n");
+        values.AppendText(manifest, "      surface: web\n");
+        values.AppendText(manifest, "      args: [serve]\n");
+        values.AppendText(manifest, "      permissions: [host-exec, read-report, loopback]\n");
+        values.AppendText(manifest, "    interactive:\n");
+        values.AppendText(manifest, "      surface: web\n");
+        values.AppendText(manifest, "      args: [serve-local]\n");
+        values.AppendText(manifest, "      permissions: [host-exec, read-report, loopback, run-tests]\n");
+        values.AppendText(manifest, "    explorer:\n");
+        values.AppendText(manifest, "      surface: qt-results-v1\n");
+        values.AppendText(manifest, "      args: [explore]\n");
+        values.AppendText(manifest, "      permissions: [host-exec, read-report, run-tests, write-history]\n");
+        values.AppendText(manifest, "    web-explorer:\n");
+        values.AppendText(manifest, "      surface: web\n");
+        values.AppendText(manifest, "      args: [serve-explorer]\n");
+        values.AppendText(manifest, "      permissions: [host-exec, read-report, loopback, run-tests, write-history]\n");
+        values.AppendText(manifest, "    recent:\n");
+        values.AppendText(manifest, "      surface: qt-results-v1\n");
+        values.AppendText(manifest, "      args: [recent]\n");
+        values.AppendText(manifest, "      permissions: [host-exec, read-report]\n");
+        values.AppendText(manifest, "    campaigns:\n");
+        values.AppendText(manifest, "      surface: qt-results-v1\n");
+        values.AppendText(manifest, "      args: [campaigns]\n");
+        values.AppendText(manifest, "      permissions: [host-exec, read-report]\n");
+        cint files = values.Object();
+        values.SetField(files, "package.yml", manifest);
+
+        cint workflow = values.Literal("");
+        values.AppendText(workflow, "name: testpipe\n");
+        values.AppendText(workflow, "namespace: dockpipeproject\n");
+        values.AppendText(workflow, "description: Inspect a configured project using the installed dashboard.\n");
+        values.AppendText(workflow, "docker_preflight: false\n");
+        values.AppendText(workflow, "steps:\n");
+        values.AppendText(workflow, "  - id: inspect\n");
+        values.AppendText(workflow, "    kind: host\n");
+        values.AppendText(workflow, "    cwd: repo\n");
+        values.AppendText(workflow, "    run: |\n");
+        values.AppendText(workflow, "      \"${DOCKPIPE_BIN:?}\" package launch --config \"${DASHBOARD_CONFIG:?}\" --allow \"${DASHBOARD_ALLOW:?}\" testpipe cli\n");
+        values.SetField(files, "config.yml", workflow);
+        values.SetField(output, "files", files);
+        return 0;
+    }
+}

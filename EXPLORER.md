@@ -1,8 +1,8 @@
 # Test Explorer and campaigns
 
-Use **Test Explorer** in TestPipe Qt or run `testpipe serve-explorer tests.json`
+Use `testpipe-native explore tests.json` or run `testpipe serve-explorer tests.json`
 on a trusted, single-user host. Through Dockpipe use the installed `testpipe`
-package's **explorer** entry for Qt or **web-explorer** for the browser.
+package's **explorer** entry for the native host or **web-explorer** for the browser.
 Both require host-exec, read-report, run-tests and write-history. Browser
 hosting additionally requires loopback. The legacy report viewer stays read-only.
 
@@ -77,17 +77,9 @@ executable arguments. Inspect and export accept saved schema 1 reports.
 
 ## Native desktop packages
 
-Build the optional display module with `-DTESTPIPE_WIDGETS=ON` and an installed
-DockPipeDisplaySDK 1.0.0 matching the host's compiler and Qt kit. CMake installs
-the module under lib/dockpipe/widgets. The CLI package is installed separately.
-Only a Dockpipe host with the widget_contract 1 extension can discover the
-metadata in desktop/plugin.json.in. The plugin supplies both compact views and
-the Files action. It runs exclusively against a local workspace and a trusted
-CLI selected by the host. It never loads a CLI from the project.
-
-## PipeLang
-
-The optional `-DTESTPIPE_PIPELANG=ON` build uses an installed PipeLangModel
-SDK and its C++20 model runtime to compile sdk/pipelang/CampaignPolicy.pipe.
-It exercises the generated policy through a native case consumer and the
-PipeLang adapter. The default C++17 build requires no PipeLang installation.
+The two cards and Files action are declared in [display.json.in](display.json.in).
+The host builds its display module from the same native export and matching
+Qt SDK. The installed module uses the workspace root and the trusted CLI
+selected by DockPipe. The package's [Workspace entry](src/Workspace.pipe)
+selects a configuration and suggests a filter. Opening a project does not
+discover or run its tests. The standalone desktop needs no display module.

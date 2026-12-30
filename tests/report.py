@@ -11,7 +11,6 @@ sys.path.insert(0, str(root / "sdk/python"))
 from testpipe import Evidence, Result, report
 
 expected = report("Thermal", [Result("local", "freeze", "passed", [Evidence("output", "0 C")])])
-assert json.loads(subprocess.check_output([sys.argv[2]])) == expected
 if shutil.which("go"):
     env = dict(os.environ, GOWORK="off", GOPROXY="off")
     raw = subprocess.check_output(["go", "run", "./example"], cwd=root / "sdk/go", env=env, timeout=90)

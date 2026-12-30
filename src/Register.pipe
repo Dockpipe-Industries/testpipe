@@ -1,0 +1,47 @@
+module TestPipe.Application;
+
+extern C {
+    include "Document.h";
+    opaque Document;
+    cint AppValidArguments(Ptr<Document> data, cint arguments);
+}
+
+public Class Register {
+    /// <summary>Separate public discovery metadata from the executable invocation.</summary>
+    public static cint Add(Ptr<Document> data, JsonDocument values, cint scope, cint spec, cint name, cint location) {
+        cint entries = values.IntegerField(scope, "entries");
+        cint display = values.IntegerField(scope, "display");
+        cint count = values.Count(display);
+        cint length = values.ByteLength(name);
+        cint argv = values.Field(spec, "argv");
+        cint valid = AppValidArguments(data, argv);
+        cint deadline = values.Field(spec, "seconds");
+        cint seconds = values.Integer(deadline);
+        if (count >= 512 || length < 1 || length > 4096 || valid != 1 || seconds < 1 || seconds > 300)
+            return 24;
+        cint adapter = values.Field(spec, "kind");
+        cint suite = values.Field(spec, "id");
+        cint id = name;
+        cint direct = values.Matches(adapter, "command");
+        if (direct == 0)
+            id = values.Join(suite, "/", name);
+        cint source = location;
+        if (source == 0)
+            source = values.Literal("");
+        cint size = values.ByteLength(id);
+        cint existing = values.Get(entries, id);
+        if (size < 1 || existing != 0)
+            return 25;
+        cint entry = values.Object();
+        values.SetField(entry, "id", id);
+        values.SetField(entry, "adapter", adapter);
+        values.SetField(entry, "suite", suite);
+        values.SetField(entry, "seconds", deadline);
+        values.SetField(entry, "source", source);
+        values.Replace(display, -1, entry);
+        values.SetField(entry, "argv", argv);
+        values.SetField(entry, "name", name);
+        values.Assign(entries, id, entry);
+        return 0;
+    }
+}

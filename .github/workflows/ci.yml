@@ -18,7 +18,7 @@ jobs:
   languages:
     uses: Dockpipe-Industries/.github/.github/workflows/source-languages.yml@1d0da93c31f2e83bb373507a3f73e698a48fb607
     with:
-      allowed-languages: CMake, C++, C, Python, JavaScript, Shell, PipeLang, PipeView, Go, TypeScript
+      allowed-languages: Python, JavaScript, PipeLang, PipeView, Go, HTML
   files:
     uses: Dockpipe-Industries/.github/.github/workflows/repository-files.yml@1d0da93c31f2e83bb373507a3f73e698a48fb607
     with:
@@ -39,7 +39,65 @@ jobs:
         run: |
           test "$LANGUAGES" = success
           test "$FILES" = success
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Enforce the PipeLang project boundary
+        run: |
+          if git ls-files | grep -Ei '([.](c|cc|cpp|cxx|h|hh|hpp|hxx|cmake|sh|ps1)|CMakeLists.txt)$'; then
+            echo "Native runtime and build drivers belong in the SDK"
+            exit 1
+          fi
+          test -f Build.pipe
+          test -f Package.pipe
+      - name: Check out the native project compiler
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Dockpipe-Industries/pipelang
+          ref: 01ec84beda3d7102f083844b190686315ffa0453
+          path: .ci/compiler
+          persist-credentials: false
+      - name: Check out the PipeView form compiler
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Dockpipe-Industries/pipelang
+          ref: 22cfb6794ed0db8ba3ee3bbcc08300214287a750
+          path: .ci/forms
+          persist-credentials: false
+      - name: Check out the locked controls
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Dockpipe-Industries/pipekit
+          ref: 4e12e47a4785985fd567737db29749616d5265e9
+          path: .ci/controls
+          persist-credentials: false
+      - name: Verify public inputs and export both forms
+        run: |
+          set -euo pipefail
+          mkdir .ci/inputs
+          base=https://github.com/Dockpipe-Industries/pipelang/releases/download/sdk-dev-609e5fa16998c6a57675cdeb1cd05e7b8aab96f6
+          curl -fsSL --retry 3 "$base/pipelang-sdk-linux-x64.tar.gz" -o .ci/sdk.tar.gz
+          echo "9059677cb30ede3c180b3a18ef467e9816daef6b5724dfa1c589d9d5b6c9df83  .ci/sdk.tar.gz" | sha256sum -c -
+          tar -C .ci -xzf .ci/sdk.tar.gz sdk
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/yhirose/cpp-httplib/v0.20.1/httplib.h -o .ci/inputs/httplib.h
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/nothings/stb/f0569113c93ad095470c54bf34a17b36646bbbb5/stb_truetype.h -o .ci/inputs/stb_truetype.h
+          curl -fsSL --retry 3 https://codeload.github.com/vercel/geist-font/tar.gz/d07fbc10040381664adb11ca590ba9402ee1914c -o .ci/inputs/fonts.tgz
+          bash .ci/compiler/sdk/pipeview/project/build . .ci/sdk .ci/controls/packages/PipeKit.Controls .ci/inputs .ci/forms build
+          grep -qx 'downloads=0' build/generated/project/.pipelang/install.receipt
+          tar -C build -czf portable.tar.gz portable
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: portable
+          path: portable.tar.gz
+          retention-days: 1
+          if-no-files-found: error
+
   platform:
+    needs: export
     strategy:
       fail-fast: false
       matrix:
@@ -57,45 +115,48 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          version: '6.8.3'
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: nlohmann/json
-          ref: 55f93686c01528224f448c19128836e7df245f72
-          path: .ci/json
-          persist-credentials: false
-      - name: Build and test the CLI and native frontend
-        env:
-          CMAKE_BUILD_PARALLEL_LEVEL: 2
-        run: |
-          cmake -S .ci/json -B .ci/json-build -DJSON_BuildTests=OFF -DCMAKE_INSTALL_PREFIX="$PWD/.ci/prefix"
-          cmake --install .ci/json-build --config Release
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -Dnlohmann_json_DIR="$PWD/.ci/prefix/share/cmake/nlohmann_json" -DDASHBOARD_QT=ON
-          cmake --build build --config Release
-          ctest --test-dir build -C Release --output-on-failure
-      - name: Build native PipeKit actions and PipeLang policy
+          name: portable
+      - run: tar -xzf portable.tar.gz
+      - name: Build with the Linux SDK
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libcairo2-dev libsdl2-dev
-          base=https://github.com/Dockpipe-Industries/pipelang/releases/download/sdk-dev-609e5fa16998c6a57675cdeb1cd05e7b8aab96f6
-          curl -fsSL --retry 3 "$base/pipelang-sdk-linux-x64.tar.gz" -o .ci/sdk.tar.gz
-          echo "9059677cb30ede3c180b3a18ef467e9816daef6b5724dfa1c589d9d5b6c9df83  .ci/sdk.tar.gz" | sha256sum -c -
-          tar -C .ci -xzf .ci/sdk.tar.gz sdk
-          revision=6116b57f65ddcc24ebc226600ea5f74f5df392a2
-          curl -fsSL --retry 3 "https://codeload.github.com/Dockpipe-Industries/pipekit/tar.gz/$revision" -o .ci/kit.tar.gz
-          tar -C .ci -xzf .ci/kit.tar.gz --strip-components=2 "pipekit-$revision/packages/PipeKit.Controls"
-          bash native/restore.sh .ci/sdk .ci/PipeKit.Controls .ci/install
-          cmake -S native -B .ci/export -DPipeLangModel_DIR="$PWD/.ci/sdk/lib/cmake/PipeLangModel" -DPIPEKIT_CACHE="$PWD/.ci/install/cache"
-          cmake --build .ci/export --target actions
-          cmake -S . -B .ci/policy-build -DTESTPIPE_PIPELANG=ON -DDASHBOARD_QT=ON \
-            -DTESTPIPE_FORM="$PWD/.ci/export/actions-pipeview/portable" \
-            -DPipeLangModel_DIR="$PWD/.ci/sdk/lib/cmake/PipeLangModel" \
-            -Dnlohmann_json_DIR="$PWD/.ci/prefix/share/cmake/nlohmann_json"
-          cmake --build .ci/policy-build --parallel 2
-          ctest --test-dir .ci/policy-build --output-on-failure
+          sudo apt-get install -y libsdl2-dev
+          cmake -S portable -B native -DCMAKE_BUILD_TYPE=Release
+      - name: Build with Apple Clang
+        if: runner.os == 'macOS'
+        run: |
+          curl -fsSL --retry 3 https://www.libsdl.org/release/SDL2-2.30.11.dmg -o sdl.dmg
+          echo '7b9daa7b8440e5a15f1a596df5a1ba326e3f6bf805a0307ce68ba2876192235f  sdl.dmg' | shasum -a 256 -c -
+          hdiutil attach -nobrowse -readonly -mountpoint "$PWD/volume" sdl.dmg
+          trap 'hdiutil detach "$PWD/volume"' EXIT
+          cp -R volume/SDL2.framework portable/
+          cmake -S portable -B native -DCMAKE_BUILD_TYPE=Release -DSDL_ROOT="$PWD/portable"
+          cp -R portable/SDL2.framework native/
+      - name: Prepare SDL on Windows
+        if: runner.os == 'Windows'
+        run: |
+          curl -fsSL --retry 3 https://www.libsdl.org/release/SDL2-devel-2.30.11-VC.zip -o sdl.zip
+          echo '6e524b5f0e3ecd9fe3b439336b5e7c3fe597e8823e8e62c8e3074d335e9ca7d9  sdl.zip' | sha256sum -c -
+          unzip -q sdl.zip -d portable
+          cmake -S portable -B native -A x64 -DSDL_ROOT="$PWD/portable/SDL2-2.30.11"
+      - name: Compile native binaries and stage the managed command
+        run: |
+          cmake --build native --config Release --parallel 2
+          cmake --build native --config Release --target stage-package
+      - name: Check the command, importer, packaging and adapters
+        run: |
+          interpreter=python3
+          binary=native/testpipe
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            interpreter=python
+            binary=native/Release/testpipe.exe
+          fi
+          for suite in test package native_command native_widgets adapter_text explorer report; do
+            "$interpreter" "tests/$suite.py" "$binary"
+          done
       - name: Check browser workflows and native adapters
         if: runner.os == 'Linux'
         run: |
@@ -106,6 +167,6 @@ jobs:
           .ci/node_modules/.bin/playwright install --with-deps chromium
           export NODE_PATH="$PWD/.ci/node_modules"
           export PLAYWRIGHT_CLI="$NODE_PATH/playwright/cli.js"
-          TEST_PYTEST=1 python tests/explorer.py build/testpipe
-          node tests/browser.cjs build/testpipe
-          node tests/explorer.cjs build/testpipe
+          TEST_PYTEST=1 python tests/explorer.py native/testpipe
+          node tests/browser.cjs native/testpipe
+          node tests/explorer.cjs native/testpipe

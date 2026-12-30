@@ -1,0 +1,140 @@
+module TestPipe.Application;
+
+extern C {
+    include "Document.h";
+    opaque Document;
+    cint AppCall(Ptr<Document> data, CString handler, cint first, cint second, cint third);
+    cint AppUnchanged(Ptr<Document> data);
+}
+
+public Class Campaign {
+    /// <summary>Resolve one campaign action using the current revision, immutable membership and latest outcomes.</summary>
+    public static cint Apply(Ptr<Document> data, JsonDocument values, cint scope, cint project, cint request, cint state) {
+        cint action = values.Field(request, "action");
+        cint name = values.Field(request, "campaign");
+        if (name == 0)
+            name = values.Literal("");
+        cint length = values.ByteLength(name);
+        cint groups = values.Field(state, "campaigns");
+        cint group = values.Get(groups, name);
+        cint revision = values.Field(project, "revision");
+        if (revision == 0)
+            revision = values.Literal("");
+        cint session = values.IntegerField(scope, "session");
+        cint catalog = values.Field(session, "catalog");
+        cint create = values.Matches(action, "create");
+        if (create == 1) {
+            cint ids = values.Field(request, "tests");
+            cint count = values.Count(ids);
+            cint size = values.ByteLength(revision);
+            if (group != 0 || length == 0 || size < 1 || count < 1 || count > 512)
+                return 7;
+            cint members = values.Object();
+            cint i = 0;
+            while (i < count) {
+                cint id = values.Item(ids, i);
+                cint member = values.Get(catalog, id);
+                cint existing = values.Get(members, id);
+                if (member == 0 || existing != 0)
+                    return 8;
+                values.Assign(members, id, id);
+                i = i + 1;
+            }
+            group = values.Object();
+            cint ready = values.Literal("ready");
+            values.SetField(group, "tests", ids);
+            values.SetField(group, "revision", revision);
+            values.SetField(group, "status", ready);
+            values.Assign(groups, name, group);
+            values.SetField(state, "campaigns", groups);
+            return 0;
+        }
+        cint run = values.Matches(action, "run");
+        cint next = values.Matches(action, "next");
+        cint retry = values.Matches(action, "retry");
+        cint selected = values.Field(request, "id");
+        cint suppliedLength = values.ByteLength(selected);
+        if (selected != 0 && suppliedLength < 1)
+            return 12;
+        if (length > 0) {
+            cint status = values.Field(group, "status");
+            cint stopped = values.Matches(status, "cancelled");
+            if (group == 0 || stopped != 0)
+                return 9;
+            cint pause = values.Matches(action, "pause");
+            cint cancel = values.Matches(action, "cancel");
+            cint updated = values.Literal("paused");
+            if (cancel != 0)
+                updated = values.Literal("cancelled");
+            if (pause + cancel > 0) {
+                values.SetField(group, "status", updated);
+                values.Assign(groups, name, group);
+                values.SetField(state, "campaigns", groups);
+                return 0;
+            }
+            cint expected = values.Field(group, "revision");
+            cint same = values.Equal(revision, expected);
+            cint unchanged = AppUnchanged(data);
+            if (same != 1 || unchanged != 1)
+                return 10;
+            cint latest = AppCall(data, "latest", state, name, revision);
+            cint members = values.Field(group, "tests");
+            cint total = values.Count(members);
+            if (total < 1 || total > 512)
+                return 17;
+            cint index = 0;
+            cint chosen = 0;
+            cint remaining = 0;
+            while (index < total) {
+                cint candidate = values.Item(members, index);
+                cint result = values.Get(latest, candidate);
+                if (result == 0) {
+                    if (next != 0 && remaining == 0)
+                        chosen = candidate;
+                    remaining = remaining + 1;
+                }
+                cint requested = values.Equal(candidate, selected);
+                if (next == 0 && requested == 1)
+                    chosen = candidate;
+                index = index + 1;
+            }
+            if (chosen == 0)
+                return 11;
+            cint match = values.Equal(chosen, selected);
+            cint supplied = values.ByteLength(selected);
+            if (supplied > 0 && match != 1)
+                return 12;
+            selected = chosen;
+            cint last = values.Get(latest, selected);
+            if (retry == 1) {
+                cint value = values.Field(last, "outcome");
+                cint failed = values.Matches(value, "failed");
+                cint blocked = values.Matches(value, "blocked");
+                cint unknown = values.Matches(value, "unknown");
+                cint timeout = values.Matches(value, "timeout");
+                if (failed + blocked + unknown + timeout != 1)
+                    return 13;
+            }
+            if (remaining == 0 || remaining == 1 && last == 0)
+                updated = values.Literal("complete");
+            values.SetField(group, "status", updated);
+            values.Assign(groups, name, group);
+            values.SetField(state, "campaigns", groups);
+        } else if (run != 1) {
+            return 14;
+        }
+        if (run + next + retry != 1)
+            return 15;
+        cint entry = values.Get(catalog, selected);
+        if (entry == 0)
+            return 16;
+        cint attempt = AppCall(data, "attempt", entry, name, revision);
+        if (attempt != 0)
+            return attempt;
+        cint history = values.Field(state, "history");
+        cint record = values.IntegerField(scope, "attempt");
+        values.Replace(history, -1, record);
+        values.SetField(state, "history", history);
+        return 0;
+    }
+}

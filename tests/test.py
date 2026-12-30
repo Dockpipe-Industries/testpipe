@@ -38,9 +38,9 @@ def snapshot(directory):
         f'<script type="application/octet-stream" id="{name}">\n{base64.b64encode(data).decode()}</script>'
         for name, data in [("snapshot", raw), ("metadata", meta)]
     ))
-    adapter = root / "adapters/pipelang.py"
+    adapter = binary.with_name("testpipe-import" + binary.suffix)
     report = directory / "results.json"
-    report.write_bytes(command(sys.executable, adapter, html))
+    report.write_bytes(command(adapter, html))
     project = directory / "project.json"
     project.write_text(json.dumps(dict(schema=1, project="PipeLang", report=report.name)))
     data = json.loads(command(binary, "inspect", project))
@@ -48,14 +48,14 @@ def snapshot(directory):
     assert data["results"][0]["outcome"] == "blocked"
     matrix_file = directory / "impact.json"
     matrix_file.write_bytes(raw)
-    direct = json.loads(command(sys.executable, adapter, directory))
+    direct = json.loads(command(adapter, directory))
     assert data["results"] == direct["results"]
     invalid = json.loads(raw)
     invalid["operations"][-1] = invalid["operations"][0]
     matrix_file.write_text(json.dumps(invalid))
-    command(sys.executable, adapter, matrix_file, code=1)
+    command(adapter, matrix_file, code=1)
     html.write_text(html.read_text().replace(base64.b64encode(raw).decode(), "e30="))
-    command(sys.executable, adapter, html, code=1)
+    command(adapter, html, code=1)
 
 
 def server(mode, fixture, cli):
