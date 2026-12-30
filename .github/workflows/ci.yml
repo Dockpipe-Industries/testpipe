@@ -18,7 +18,9 @@ jobs:
   languages:
     uses: Dockpipe-Industries/.github/.github/workflows/source-languages.yml@1d0da93c31f2e83bb373507a3f73e698a48fb607
     with:
-      allowed-languages: Python, JavaScript, PipeLang, PipeView, Go
+      # The shared classifier treats go.mod as NMODL (.mod). The policy
+      # job below restricts this exception to the parsed Go SDK manifest.
+      allowed-languages: Python, JavaScript, PipeLang, PipeView, Go, NMODL
   files:
     uses: Dockpipe-Industries/.github/.github/workflows/repository-files.yml@1d0da93c31f2e83bb373507a3f73e698a48fb607
     with:
@@ -32,6 +34,13 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Restrict .mod to the Go reporter module
+        run: |
+          test "$(git ls-files ':(icase)*.mod')" = sdk/go/go.mod
+          go mod edit -json sdk/go/go.mod | jq -e '.Module.Path == "github.com/Dockpipe-Industries/testpipe/sdk/go"'
       - name: Require both source checks
         env:
           LANGUAGES: ${{ needs.languages.result }}
