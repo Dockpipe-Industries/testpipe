@@ -151,7 +151,7 @@ jobs:
         run: |
           curl -fsSL --retry 3 https://www.libsdl.org/release/SDL2-devel-2.30.11-VC.zip -o sdl.zip
           echo '6e524b5f0e3ecd9fe3b439336b5e7c3fe597e8823e8e62c8e3074d335e9ca7d9  sdl.zip' | sha256sum -c -
-          unzip -q sdl.zip -d portable
+          python -m zipfile -e sdl.zip portable
           cmake -S portable -B native -A x64 -DSDL_ROOT="$PWD/portable/SDL2-2.30.11"
       - name: Compile native binaries and stage the managed command
         run: |
@@ -172,7 +172,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: Dockpipe-Industries/dockpipe
-          ref: 18440f8cbc065eef1dff339cb5b3c8bd3e167a36
+          ref: e24bf0e8ca5b7d8f71e7165d8e743bf25ab23c65
           path: .ci/host
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
