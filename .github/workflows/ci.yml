@@ -18,7 +18,7 @@ jobs:
   languages:
     uses: Dockpipe-Industries/.github/.github/workflows/source-languages.yml@1d0da93c31f2e83bb373507a3f73e698a48fb607
     with:
-      allowed-languages: Python, JavaScript, PipeLang, PipeView, Go, HTML
+      allowed-languages: Python, JavaScript, PipeLang, PipeView, Go
   files:
     uses: Dockpipe-Industries/.github/.github/workflows/repository-files.yml@1d0da93c31f2e83bb373507a3f73e698a48fb607
     with:
