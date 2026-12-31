@@ -110,6 +110,8 @@ def scripts():
     run("ruby", sdk / "ruby/example.rb", example=True)
     run("php", "-d", "ffi.enable=true", sdk / "php/test.php")
     run("php", "-d", "ffi.enable=true", sdk / "php/example.php", example=True)
+    if sys.platform == "linux":
+        os.environ["TESTPIPE_PYTHON_LIBRARY_PATH"] = os.environ["LD_LIBRARY_PATH"]
     run("Rscript", "--vanilla", "example.R", cwd=sdk / "r", example=True)
     run("lua", "example.lua", cwd=sdk / "lua", example=True)
 

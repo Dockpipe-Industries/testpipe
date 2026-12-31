@@ -22,6 +22,10 @@ def package(prefix, archive):
     destination.mkdir()
     for name in BINDINGS:
         shutil.copytree(SDK / name, destination / name, ignore=IGNORE)
+    shutil.copytree(SDK / "examples", destination / "examples")
+    reports = root / "tests/sdk"
+    reports.mkdir(parents=True)
+    shutil.copyfile(SDK.parent / "tests/sdk/expected.json", reports / "expected.json")
     for name in ("abi-v1.json", "README.md"):
         shutil.copyfile(SDK / name, destination / name)
     for name in ("LICENSE", "results.schema.json"):

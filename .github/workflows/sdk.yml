@@ -61,6 +61,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Compile, install and relocate the native SDK
+        id: native
         run: |
           tar -xzf sources.tgz
           cmake -S translated -B native -DCMAKE_BUILD_TYPE=Release
@@ -71,6 +72,10 @@ jobs:
           tar -xzf testpipe-sdk.tar.gz
       - name: C, C++, PipeLang, ownership, Python and Bash
         run: python tests/sdk/verify.py testpipe-sdk proof native
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.25.x'
+          cache: false
       - name: Go and Rust
         run: python tests/sdk/verify.py testpipe-sdk proof go rust
       - uses: actions/setup-dotnet@d4c94342e560b34958eacfc5d055d21461ed1c5d
@@ -104,11 +109,13 @@ jobs:
           r-version: release
       - name: Ruby, PHP, R and Lua
         run: python tests/sdk/verify.py testpipe-sdk proof scripts
-      - uses: swift-actions/setup-swift@7ca6abe6b3b0e8b5421b88be48feee39cbf52c6a
-        if: runner.os == 'Windows'
+      - uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257
+        if: "!cancelled() && steps.native.outcome == 'success' && runner.os == 'Windows'"
         with:
-          swift-version: '6.2.0'
+          swift-version: swift-6.2-release
+          swift-build: 6.2-RELEASE
       - name: Swift
+        if: "!cancelled() && steps.native.outcome == 'success'"
         run: python tests/sdk/verify.py testpipe-sdk proof swift
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

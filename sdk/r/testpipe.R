@@ -24,7 +24,15 @@ testpipe_report <- function(project) {
     finish = function() {
       add("finish")
       python <- if (.Platform$OS.type == "windows") "python" else "python3"
-      result <- system2(python, c("-m", "testpipe_native"), input = lines, stdout = TRUE)
+      # R prepends its own library paths. Let the caller restore the Python
+      # runtime's search path for this child without changing the R session.
+      environment <- character()
+      libraries <- Sys.getenv("TESTPIPE_PYTHON_LIBRARY_PATH")
+      if (nzchar(libraries) && .Platform$OS.type != "windows") {
+        environment <- paste0("LD_LIBRARY_PATH=", shQuote(libraries))
+      }
+      result <- system2(python, c("-m", "testpipe_native"), env = environment,
+                        input = lines, stdout = TRUE)
       lines <<- NULL
       status <- attr(result, "status")
       if (!is.null(status)) stop("TestPipe status ", status)

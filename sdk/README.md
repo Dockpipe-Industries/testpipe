@@ -85,6 +85,10 @@ arity, delegates to the C ABI and emits a single JSON document on success.
 R returns the JSON string, Lua and Bash write it to stdout. Errors are
 reported when the batch finishes. Use standard Lua 5.4 with io.popen enabled.
 
+On Linux, if R loads a different libpython from the one used by python3,
+set TESTPIPE_PYTHON_LIBRARY_PATH to the Python runtime library search path
+before launching R. Only the child process uses that override.
+
 Run additional installed tests by passing `go rust managed jvm typescript scripts swift`
 as groups to tests/sdk/verify.py. Requirements and pinned setup steps are
 in the SDK workflow. Use scratch copies for package managers. The SDK archive
