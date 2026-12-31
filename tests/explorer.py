@@ -115,3 +115,50 @@ test("navigation", async ({page}) => {
         command = [cli, "package", "launch", "--config", path, "--allow",
                    "host-exec,read-report,run-tests,write-history", "testpipe", "explorer"]
     verify(work, command)
+
+
+def check_collector(count, accepted, padding=0):
+    with tempfile.TemporaryDirectory() as directory:
+        project = Path(directory) / "tests.json"
+        collector = f"print(' ' * {padding})\nfor i in range({count}): print('TestCase', i, sep='')"
+        adapter = dict(id="example", kind="go", argv=[sys.executable, "-c", collector],
+                       package=".", seconds=10)
+        project.write_text(json.dumps(dict(schema=1, project="Boundary", adapters=[adapter])))
+        output = subprocess.check_output([binary, "explore", project],
+                                         input='{"action":"discover"}\n', text=True, timeout=30)
+        response = json.loads(output)
+        if accepted:
+            assert len(response["catalog"]) == count, response.get("error")
+        else:
+            assert "error" in response, count
+
+
+for case_count in (512, 513, 1024):
+    check_collector(case_count, True)
+check_collector(1025, False)
+# Only one case, but the output limit cuts the listing before it arrives.
+check_collector(1, False, padding=65536)
+
+
+with tempfile.TemporaryDirectory() as directory:
+    project = Path(directory) / "tests.json"
+    project.write_text(json.dumps(dict(schema=1, project="History", revision="v1", tests=[
+        dict(id="one", argv=[sys.executable, "-c", "print('***Skipped')"], seconds=10)
+    ])))
+
+    def dispatch(action, **fields):
+        request = json.dumps(dict(action=action, **fields)) + "\n"
+        output = subprocess.check_output([binary, "explore", project],
+                                         input=request, text=True, timeout=15)
+        return json.loads(output)
+
+    first = dispatch("run", id="one")["history"][0]
+    assert first["result"]["outcome"] == "passed"
+    dispatch("create", campaign="Example", tests=["one"])
+    history = Path(str(project) + ".explorer") / "history.json"
+    state = json.loads(history.read_text())
+    state["history"] = [first] * 1024
+    history.write_text(json.dumps(state))
+    assert "error" in dispatch("run", id="one")
+    assert dispatch("pause", campaign="Example")["campaigns"]["Example"]["status"] == "paused"
+    assert dispatch("cancel", campaign="Example")["campaigns"]["Example"]["status"] == "cancelled"

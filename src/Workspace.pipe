@@ -48,7 +48,17 @@ public Class Workspace {
                 path = values.Slice(path, 2, pathSize);
                 pathSize = pathSize + -2;
             }
+            cint trimming = 1;
+            while (pathSize > 0 && trimming == 1) {
+                cint last = pathSize + -1;
+                cint separator = values.ByteAt(path, last);
+                if (separator == 47 || separator == 92)
+                    pathSize = last;
+                else
+                    trimming = 0;
+            }
             if (pathSize > 0 && pathSize <= size) {
+                path = values.Slice(path, 0, pathSize);
                 cint prefix = values.Slice(relative, 0, pathSize);
                 cint same = values.Equal(path, prefix);
                 cint boundary = 1;

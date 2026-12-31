@@ -71,8 +71,23 @@ public Class Application {
             if (valid != 0)
                 return 5;
             cint metadata = values.Field(report, "context");
-            if (metadata != 0)
+            if (metadata != 0) {
+                cint object = values.IsObject(metadata);
+                if (object != 1)
+                    return 4;
+                cint fields = values.Values(metadata);
+                cint total = values.Count(fields);
+                cint field = 0;
+                while (field < total) {
+                    cint value = values.Item(fields, field);
+                    // A zero-length slice checks the string type without rejecting embedded NUL.
+                    cint probe = values.Slice(value, 0, 0);
+                    if (probe == 0)
+                        return 4;
+                    field = field + 1;
+                }
                 context = metadata;
+            }
         }
         values.SetField(result, "context", context);
         cint tests = values.Field(config, "tests");

@@ -37,7 +37,8 @@ dependency projects. Configure your runner to retain diagnostic artifacts.
 Output contains references and text. It does not bundle trace files.
 
 **Discover** executes collection under the same per-command limits as tests.
-Split suites if the collector exceeds 64 KiB or 4096 cases. Select cases and
+Each collector can return up to 64 KiB. Split projects that exceed 1,024
+catalog entries across all adapters. Truncated listings are rejected. Select cases and
 choose **Run selected**, or **New campaign** to save the selection without
 starting it. Choose **Run remaining** to resume after a pause, **Retry failed**
 to retry the current failures once, or **Cancel campaign** to keep its evidence
@@ -45,7 +46,9 @@ and stop future execution. Pause waits for the active test. Rediscover dynamic
 cases after reopening a session. Results are recorded per attempt with revision,
 adapter, start time, duration and output in `tests.json.explorer/history.json`
 for a file named tests.json. Keep that directory private. It is capped at
-24 MiB. Archive it when the explorer is idle before starting a fresh history.
+24 MiB and 1,024 attempts. You can still pause or cancel at the attempt limit.
+The runtime checks bytes at save time, so a test can run before an oversized
+save fails. Archive history while idle before approaching either limit.
 An interrupted writer may leave a writer directory. Confirm there is no active
 writer before moving it aside. The local campaign store is not a cluster scheduler.
 

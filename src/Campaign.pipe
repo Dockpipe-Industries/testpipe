@@ -27,7 +27,7 @@ public Class Campaign {
             cint ids = values.Field(request, "tests");
             cint count = values.Count(ids);
             cint size = values.ByteLength(revision);
-            if (group != 0 || length == 0 || size < 1 || count < 1 || count > 512)
+            if (group != 0 || length == 0 || size < 1 || count < 1 || count > 1024)
                 return 7;
             cint members = values.Object();
             cint i = 0;
@@ -80,7 +80,7 @@ public Class Campaign {
             cint latest = AppCall(data, "latest", state, name, revision);
             cint members = values.Field(group, "tests");
             cint total = values.Count(members);
-            if (total < 1 || total > 512)
+            if (total < 1 || total > 1024)
                 return 17;
             cint index = 0;
             cint chosen = 0;
@@ -128,10 +128,13 @@ public Class Campaign {
         cint entry = values.Get(catalog, selected);
         if (entry == 0)
             return 16;
+        cint history = values.Field(state, "history");
+        cint rows = values.Count(history);
+        if (rows >= 1024)
+            return 4;
         cint attempt = AppCall(data, "attempt", entry, name, revision);
         if (attempt != 0)
             return attempt;
-        cint history = values.Field(state, "history");
         cint record = values.IntegerField(scope, "attempt");
         values.Replace(history, -1, record);
         values.SetField(state, "history", history);

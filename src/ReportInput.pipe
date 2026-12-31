@@ -12,22 +12,28 @@ extern C {
 public Class ReportInput {
     public static cint Resolve(Ptr<Frame> frame, cint key, cint initial, List<cint> controls, cint menu) {
         cint control = initial;
-        if (key == 9) {
+        if (key == 9 || key == -9) {
             cint count = controls.Count();
             if (count == 0)
                 return 0;
             cint index = 0;
+            cint destination = 0;
+            if (key == -9)
+                destination = count + -1;
             while (index < count) {
                 cint target = controls.At(index);
-                index = index + 1;
-                if (target == control && index < count) {
-                    cint next = controls.At(index);
-                    PVFocus(frame, next);
-                    return 0;
+                if (target == control) {
+                    if (key == -9 && index > 0)
+                        destination = index + -1;
+                    if (key == 9 && index + 1 < count)
+                        destination = index + 1;
+                    index = count;
+                } else {
+                    index = index + 1;
                 }
             }
-            cint first = controls.At(0);
-            PVFocus(frame, first);
+            cint next = controls.At(destination);
+            PVFocus(frame, next);
             return 0;
         }
         if (key == 27)
@@ -63,7 +69,7 @@ public Class ReportInput {
             control = 16;
         else if (popup > 1)
             control = 18;
-        else if (control >= 16)
+        else if (control >= 16 || control < 0)
             control = 2;
         PVFocus(frame, control);
         if (command >= 4 && command <= 11)

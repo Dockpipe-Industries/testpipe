@@ -21,7 +21,7 @@ public Class Catalog {
         values.SetInteger(scope, "display", display);
         cint tests = values.Field(project, "tests");
         cint count = values.Count(tests);
-        if (tests != 0 && count < 0 || count > 512)
+        if (tests != 0 && count < 0 || count > 1024)
             return 21;
         cint i = 0;
         while (i < count) {

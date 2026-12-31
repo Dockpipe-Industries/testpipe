@@ -12,6 +12,9 @@ public Class Outcome {
         cint passed = values.Literal("passed");
         cint skipped = values.Literal("skipped");
         cint unknown = values.Literal("unknown");
+        cint direct = values.Matches(adapter, "command");
+        if (direct == 1)
+            return passed;
         cint browser = values.Matches(adapter, "playwright");
         if (browser == 1) {
             cint report = values.Parse(log);

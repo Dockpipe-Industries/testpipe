@@ -17,7 +17,7 @@ public Class Register {
         cint valid = AppValidArguments(data, argv);
         cint deadline = values.Field(spec, "seconds");
         cint seconds = values.Integer(deadline);
-        if (count >= 512 || length < 1 || length > 4096 || valid != 1 || seconds < 1 || seconds > 300)
+        if (count >= 1024 || length < 1 || length > 4096 || valid != 1 || seconds < 1 || seconds > 300)
             return 24;
         cint adapter = values.Field(spec, "kind");
         cint suite = values.Field(spec, "id");

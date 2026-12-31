@@ -68,6 +68,10 @@ public Class Discover {
             if (status != 0)
                 return 29;
             cint output = values.Field(completion, "output");
+            // The runner appends a diagnostic beyond the 64 KiB capture limit.
+            cint captured = values.ByteLength(output);
+            if (captured < 0 || captured > 65536)
+                return 29;
             if (go + pytest == 1) {
                 cases = AppCall(data, "lines", output, 0, 0);
             } else {

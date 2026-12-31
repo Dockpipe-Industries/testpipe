@@ -21,7 +21,11 @@ public Class WorkbenchList {
         cint x = 33;
         cint y = 222;
         cint space = height + -238;
-        cint index = UiScroll(ui, x, y, width, space, count, 36);
+        // The campaign picker owns the shared scroll offset while it is open.
+        cint modal = values.IntegerField(model, "modal");
+        cint index = 0;
+        if (modal != 4)
+            index = UiScroll(ui, x, y, width, space, count, 36);
         if (count == 0) {
             cint empty = values.Literal("No matching tests");
             UiLabel(ui, 48, y + 6, width + -32, 15, 1, 1, empty);
@@ -59,7 +63,7 @@ public Class WorkbenchList {
                     symbol = values.Literal("×");
                     checked = 1;
                 }
-                UiButton(ui, index + 12000, x, y, 32, 4, symbol, checked);
+                UiButton(ui, index + 13000, x, y, 32, 4, symbol, checked);
                 UiTree(ui, index + 10000, x + 38, y, width + -38, id, state, 0, active, tone);
             }
             y = y + 36;

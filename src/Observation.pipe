@@ -31,6 +31,14 @@ public Class Observation {
         cint unknown = values.Matches(outcome, "unknown");
         if (passed + failed + blocked + timeout + skipped + unknown != 1)
             return 4;
+        // Slice requires a string, including when the requested range is empty.
+        // ByteLength additionally rejects NUL, which is legal in JSON evidence.
+        cint detail = values.Field(row, "detail");
+        if (detail != 0) {
+            cint probe = values.Slice(detail, 0, 0);
+            if (probe == 0)
+                return 6;
+        }
         cint evidence = values.Field(row, "evidence");
         cint count = values.Count(evidence);
         if (count < 0)
@@ -40,9 +48,9 @@ public Class Observation {
             cint item = values.Item(evidence, part);
             cint label = values.Field(item, "label");
             cint text = values.Field(item, "text");
-            cint labelSize = values.ByteLength(label);
-            cint textSize = values.ByteLength(text);
-            if (labelSize < 0 || textSize < 0)
+            cint labelProbe = values.Slice(label, 0, 0);
+            cint textProbe = values.Slice(text, 0, 0);
+            if (labelProbe == 0 || textProbe == 0)
                 return 6;
             part = part + 1;
         }

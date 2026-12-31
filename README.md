@@ -30,7 +30,7 @@ set -euo pipefail
 mkdir -p .ci/{compiler,forms,controls}
 curl -fsSL https://codeload.github.com/Dockpipe-Industries/pipelang/tar.gz/01ec84beda3d7102f083844b190686315ffa0453 | tar -xz --strip-components=1 -C .ci/compiler
 curl -fsSL https://codeload.github.com/Dockpipe-Industries/pipelang/tar.gz/22cfb6794ed0db8ba3ee3bbcc08300214287a750 | tar -xz --strip-components=1 -C .ci/forms
-curl -fsSL https://codeload.github.com/Dockpipe-Industries/pipekit/tar.gz/4e12e47a4785985fd567737db29749616d5265e9 | tar -xz --strip-components=1 -C .ci/controls
+curl -fsSL https://codeload.github.com/Dockpipe-Industries/pipekit/tar.gz/f4b8d6ce8658158aa0f9b4886658e6e59b06c73a | tar -xz --strip-components=1 -C .ci/controls
 mkdir .ci/inputs
 base=https://github.com/Dockpipe-Industries/pipelang/releases/download/sdk-dev-609e5fa16998c6a57675cdeb1cd05e7b8aab96f6
 curl -fsSL --retry 3 "$base/pipelang-sdk-linux-x64.tar.gz" -o .ci/sdk.tar.gz
