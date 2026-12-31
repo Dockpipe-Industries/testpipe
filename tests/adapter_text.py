@@ -8,7 +8,7 @@ import tempfile
 
 GO_NAME = "TestMath.A+B[0]"
 CPP_NAME = "suite.Ω (x+y) [a] ^$|{}*?\\"
-PYTHON_NAME = "test_math.py::test_scale[Ω]"
+PYTHON_NAME = "C:/tests/test_math.py::TestMath::test_scale[Ω]"
 BROWSER_NAME = "Checkout (cart) adds [1]+"
 BROWSER_FILE = "ui/cart.spec.ts"
 
@@ -75,6 +75,8 @@ def verify(binary, directory):
     )
     first, *runs = map(json.loads, response.splitlines())
     assert [entry["id"] for entry in first["catalog"]] == list(expected), first
+    sources = {entry["id"]: entry["source"] for entry in first["catalog"]}
+    assert sources["pytest/" + PYTHON_NAME] == "C:/tests/test_math.py"
     assert len(runs) == len(expected)
     for name, run in zip(expected, runs):
         result = run["history"][-1]["result"]

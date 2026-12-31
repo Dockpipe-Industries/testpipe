@@ -177,6 +177,13 @@ with tempfile.TemporaryDirectory() as directory:
     dispatch(project, "create", campaign="Capacity", tests=["one"])
     history = Path(str(project) + ".explorer") / "history.json"
     state = json.loads(history.read_text())
+    nested = "x" * 65536
+    for _ in range(256):
+        nested = [nested]
+    state["metadata"] = nested
+    history.write_text(json.dumps(state))
+    assert "error" in dispatch(project, "run", id="one")
+    assert not marker.exists()
     # A small row count can still exhaust the byte budget, including JSON escaping.
     state["metadata"] = ['"' * 32768] * 380
     history.write_text(json.dumps(state))

@@ -72,6 +72,24 @@ public Class CaseBatch {
                 values.SetField(item, "kind", kind);
                 values.SetField(item, "seconds", limit);
                 values.SetField(item, "name", name);
+                if (pytest == 1) {
+                    // Skip a Windows drive prefix. Keep the full node ID in argv.
+                    cint separator = values.FindAny(name, 0, ":");
+                    cint length = values.ByteLength(name);
+                    cint found = 0;
+                    while (separator >= 0 && separator + 1 < length && found == 0) {
+                        cint following = separator + 1;
+                        cint colon = values.ByteAt(name, following);
+                        if (colon == 58)
+                            found = 1;
+                        else
+                            separator = values.FindAny(name, following, ":");
+                    }
+                    if (found == 0 || separator == 0)
+                        return 31;
+                    cint path = values.Slice(name, 0, separator);
+                    values.SetField(item, "location", path);
+                }
                 // Include the pattern slot in argument validation during discovery.
                 if (go + ctest == 1) {
                     cint slot = values.Count(command);

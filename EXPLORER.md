@@ -52,7 +52,9 @@ Before running a test, TestPipe estimates the compact JSON size, including escap
 text, and reserves 400 KiB for output and fixed fields plus the selected test,
 campaign and revision. The estimate is conservative. A full history rejects
 execution before starting the runner. Pause and cancel do not require an attempt
-reservation. Archive history while idle before approaching either limit.
+reservation. The size check rejects unexpected nesting beyond the evidence
+schema before copying deeper values. It limits each container to 65,536 entries
+and the measurement queue to 150,000 handles. Archive history while idle before approaching either limit.
 An interrupted writer may leave a writer directory. Confirm there is no active
 writer before moving it aside. The local campaign store is not a cluster scheduler.
 
