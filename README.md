@@ -5,6 +5,11 @@ targets. The CLI, standalone PipeKit desktop, browser server and DockPipe
 package use the same [project file](fixtures/project.json). See
 [Test Explorer and campaigns](EXPLORER.md) for multi-language suites.
 
+## Developer SDK
+
+Build schema 1 reports in 16 languages with the [TestPipe SDK](sdk/README.md).
+The versioned C ABI and generated C++ interface use the same PipeLang core.
+
 ## Source and toolchain
 
 The application, adapters, workspace selection and views live in [src](src).

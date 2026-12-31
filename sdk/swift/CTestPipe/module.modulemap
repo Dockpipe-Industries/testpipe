@@ -1,0 +1,5 @@
+module CTestPipe [system] {
+    header "shim.h"
+    link "testpipe_sdk"
+    export *
+}

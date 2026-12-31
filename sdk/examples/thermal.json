@@ -1,0 +1,11 @@
+[
+  ["create", "Thermal Ω"],
+  ["context", "os", "local"],
+  ["campaign", "Smoke", "rev-1"],
+  ["result", "cpu", "freeze", "passed", ""],
+  ["evidence", "log", "0 °C"],
+  ["assert_true", "cold", 1],
+  ["result", "cpu", "boil", "passed", ""],
+  ["assert_equal", "degrees", "100", "99"],
+  ["finish"]
+]

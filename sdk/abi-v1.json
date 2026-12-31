@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "prefix": "tp_v1_",
+  "class": "Report",
+  "handle": "tp_report",
+  "module": "TestPipe.Sdk",
+  "stateOutput": "report",
+  "errors": ["ok", "invalid", "state", "duplicate", "capacity", "internal"],
+  "operations": {
+    "create": ["project"],
+    "context": ["key", "value"],
+    "campaign": ["name", "revision"],
+    "result": ["target", "test", "outcome", "detail"],
+    "evidence": ["label", "text"],
+    "assert_equal": ["label", "expected", "actual"],
+    "assert_true": ["label", "condition"],
+    "finish": []
+  }
+}
