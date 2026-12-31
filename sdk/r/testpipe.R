@@ -36,7 +36,9 @@ testpipe_report <- function(project) {
       lines <<- NULL
       status <- attr(result, "status")
       if (!is.null(status)) stop("TestPipe status ", status)
-      enc2utf8(paste(result, collapse = ""))
+      report <- paste(result, collapse = "")
+      Encoding(report) <- "UTF-8"
+      report
     }
   )
 }

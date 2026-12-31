@@ -62,6 +62,7 @@ jobs:
           python-version: '3.12'
       - name: Compile, install and relocate the native SDK
         id: native
+        shell: bash
         run: |
           tar -xzf sources.tgz
           cmake -S translated -B native -DCMAKE_BUILD_TYPE=Release

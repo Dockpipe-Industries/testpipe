@@ -1,3 +1,5 @@
+import sys
+
 from testpipe_native import Report
 
 with Report("Thermal Ω") as report:
@@ -8,4 +10,4 @@ with Report("Thermal Ω") as report:
     report.assert_true("cold", True)
     report.result("cpu", "boil", "passed")
     report.assert_equal("degrees", "100", "99")
-    print(report.finish())
+    sys.stdout.buffer.write(report.finish().encode("utf-8") + b"\n")
