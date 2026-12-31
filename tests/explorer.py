@@ -120,7 +120,7 @@ test("navigation", async ({page}) => {
 def check_collector(count, accepted, padding=0):
     with tempfile.TemporaryDirectory() as directory:
         project = Path(directory) / "tests.json"
-        collector = f"print(' ' * {padding})\nfor i in range({count}): print('TestCase', i, sep='')"
+        collector = f"print(' ' * {padding})\nfor i in range({count}): print('TestCase', i, sep='')\nprint('ok example')"
         adapter = dict(id="example", kind="go", argv=[sys.executable, "-c", collector],
                        package=".", seconds=10)
         project.write_text(json.dumps(dict(schema=1, project="Boundary", adapters=[adapter])))
@@ -129,15 +129,23 @@ def check_collector(count, accepted, padding=0):
         response = json.loads(output)
         if accepted:
             assert len(response["catalog"]) == count, response.get("error")
+            assert response["catalog"][-1]["id"] == f"example/TestCase{count - 1}"
         else:
             assert "error" in response, count
 
 
-for case_count in (512, 513, 1024):
+for case_count in (512, 513, 1024, 1025, 4096):
     check_collector(case_count, True)
-check_collector(1025, False)
+check_collector(4097, False)
 # Only one case, but the output limit cuts the listing before it arrives.
 check_collector(1, False, padding=65536)
+
+
+def dispatch(project, action, **fields):
+    request = json.dumps(dict(action=action, **fields)) + "\n"
+    output = subprocess.check_output([binary, "explore", project],
+                                     input=request, text=True, timeout=60)
+    return json.loads(output)
 
 
 with tempfile.TemporaryDirectory() as directory:
@@ -146,19 +154,41 @@ with tempfile.TemporaryDirectory() as directory:
         dict(id="one", argv=[sys.executable, "-c", "print('***Skipped')"], seconds=10)
     ])))
 
-    def dispatch(action, **fields):
-        request = json.dumps(dict(action=action, **fields)) + "\n"
-        output = subprocess.check_output([binary, "explore", project],
-                                         input=request, text=True, timeout=15)
-        return json.loads(output)
-
-    first = dispatch("run", id="one")["history"][0]
+    first = dispatch(project, "run", id="one")["history"][0]
     assert first["result"]["outcome"] == "passed"
-    dispatch("create", campaign="Example", tests=["one"])
+    dispatch(project, "create", campaign="Example", tests=["one"])
     history = Path(str(project) + ".explorer") / "history.json"
     state = json.loads(history.read_text())
     state["history"] = [first] * 1024
     history.write_text(json.dumps(state))
-    assert "error" in dispatch("run", id="one")
-    assert dispatch("pause", campaign="Example")["campaigns"]["Example"]["status"] == "paused"
-    assert dispatch("cancel", campaign="Example")["campaigns"]["Example"]["status"] == "cancelled"
+    assert "error" in dispatch(project, "run", id="one")
+    assert dispatch(project, "pause", campaign="Example")["campaigns"]["Example"]["status"] == "paused"
+    assert dispatch(project, "cancel", campaign="Example")["campaigns"]["Example"]["status"] == "cancelled"
+
+
+with tempfile.TemporaryDirectory() as directory:
+    root = Path(directory)
+    project = root / "tests.json"
+    marker = root / "started"
+    command = [sys.executable, "-c", "from pathlib import Path; Path('started').touch()"]
+    project.write_text(json.dumps(dict(schema=1, project="Capacity", revision="v1", tests=[
+        dict(id="one", argv=command, seconds=10)
+    ])))
+    dispatch(project, "create", campaign="Capacity", tests=["one"])
+    history = Path(str(project) + ".explorer") / "history.json"
+    state = json.loads(history.read_text())
+    # A small row count can still exhaust the byte budget, including JSON escaping.
+    state["metadata"] = ['"' * 32768] * 380
+    history.write_text(json.dumps(state))
+    assert history.stat().st_size < 24 * 1024 * 1024
+    before = history.read_bytes()
+    assert "error" in dispatch(project, "run", id="one")
+    assert "error" in dispatch(project, "next", campaign="Capacity")
+    assert not marker.exists()
+    assert history.read_bytes() == before
+    assert dispatch(project, "pause", campaign="Capacity")["campaigns"]["Capacity"]["status"] == "paused"
+    assert dispatch(project, "cancel", campaign="Capacity")["campaigns"]["Capacity"]["status"] == "cancelled"
+    state["metadata"] = ["x" * 65536] * 370
+    history.write_text(json.dumps(state))
+    assert dispatch(project, "run", id="one")["history"][0]["result"]["outcome"] == "passed"
+    assert marker.exists()

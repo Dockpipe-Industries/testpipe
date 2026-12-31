@@ -62,7 +62,11 @@ public Class Browser {
                     }
                     cint command = values.Clone(spec);
                     values.SetField(command, "argv", argv);
-                    cint result = AppCall(data, "register", command, id, location);
+                    values.SetField(command, "name", id);
+                    values.SetField(command, "location", location);
+                    cint batch = values.Array();
+                    values.Append(batch, command);
+                    cint result = AppCall(data, "register", batch, 0, 0);
                     if (result != 0)
                         return result;
                     k = k + 1;

@@ -65,11 +65,13 @@ public Class Build {
         cint handlers = values.Array();
         values.Push(handlers, "TestPipe.Application.Catalog.Build");
         values.Push(handlers, "TestPipe.Application.Discover.Collect");
+        values.Push(handlers, "TestPipe.Application.CaseBatch.Expand");
         values.Push(handlers, "TestPipe.Application.Register.Add");
         values.Push(handlers, "TestPipe.Application.Browser.Collect");
         values.Push(handlers, "TestPipe.Application.Pattern.Quote");
         values.Push(handlers, "TestPipe.Application.Lines.Collect");
         values.Push(handlers, "TestPipe.Application.Campaign.Apply");
+        values.Push(handlers, "TestPipe.Application.Storage.Measure");
         values.Push(handlers, "TestPipe.Application.Latest.Select");
         values.Push(handlers, "TestPipe.Application.Attempt.Run");
         values.Push(handlers, "TestPipe.Application.Outcome.Classify");

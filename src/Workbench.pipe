@@ -167,10 +167,10 @@ public Class Workbench {
                 visible = empty;
             values.SetField(model, "selected", visible);
         }
-        if (action >= 10000 && action < 16000) {
-            cint index = action + -10000;
-            if (action >= 13000)
-                index = index + -3000;
+        if (action >= 20000 && action < 40000) {
+            cint index = action + -20000;
+            if (action >= 30000)
+                index = index + -10000;
             cint list = values.Field(model, "rows");
             cint row = values.ItemOrMissing(list, index);
             cint id = values.Field(row, "id");
@@ -179,7 +179,7 @@ public Class Workbench {
             values.SetField(model, "current", id);
             values.SetInteger(model, "attempt", 0);
             UiFocus(ui, action);
-            if (action >= 13000) {
+            if (action >= 30000) {
                 cint selection = values.Field(model, "selected");
                 cint found = values.Find(selection, id);
                 if (found < 0)
@@ -190,7 +190,7 @@ public Class Workbench {
             }
         }
         cint redraw = 0;
-        if (action >= 4000 && action < 10000) {
+        if (action >= 4000 && action < 20000) {
             cint rows = values.Field(model, "rows");
             cint header = values.ItemOrMissing(rows, action + -4000);
             cint suite = values.Field(header, "group");

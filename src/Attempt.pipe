@@ -17,6 +17,14 @@ public Class Attempt {
         cint timeout = values.Integer(deadline);
         cint selected = values.Field(entry, "id");
         cint adapter = values.Field(entry, "adapter");
+        cint slot = values.IntegerField(entry, "patternSlot");
+        if (slot > 0) {
+            cint test = values.Field(entry, "name");
+            cint pattern = AppCall(data, "pattern", test, 1, 0);
+            if (pattern == 0)
+                return 18;
+            values.Replace(argv, slot, pattern);
+        }
         cint start = AppTime(data);
         cint completion = values.Object();
         cint state = AppProcess(data, argv, timeout, completion);

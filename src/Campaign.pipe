@@ -132,6 +132,28 @@ public Class Campaign {
         cint rows = values.Count(history);
         if (rows >= 1024)
             return 4;
+        // AppSave accepts 24 MiB. Reserve 400 KiB for up to 64 KiB of
+        // fully escaped output, the truncation marker and fixed attempt fields.
+        // Charge the variable fields separately, including a repeated revision.
+        cint queue = values.Array();
+        cint root = values.Number(state);
+        cint version = values.Number(revision);
+        cint testKey = values.Number(selected);
+        cint campaignKey = values.Number(name);
+        values.Append(queue, root);
+        values.Append(queue, version);
+        values.Append(queue, testKey);
+        values.Append(queue, campaignKey);
+        cint cursor = values.Object();
+        cint historyLimit = 24756224;
+        cint used = 0;
+        cint complete = 0;
+        while (complete == 0) {
+            used = AppCall(data, "storage", queue, cursor, used);
+            if (used <= 0 || used > historyLimit)
+                return 4;
+            complete = values.IntegerField(cursor, "complete");
+        }
         cint attempt = AppCall(data, "attempt", entry, name, revision);
         if (attempt != 0)
             return attempt;

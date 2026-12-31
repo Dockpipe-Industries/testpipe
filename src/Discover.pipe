@@ -78,7 +78,6 @@ public Class Discover {
                 cases = values.Parse(output);
                 if (ctest + pipe == 1) {
                     cases = values.Field(cases, "tests");
-                    ctest = 1;
                 }
                 if (browser == 1) {
                     cint errors = values.Field(cases, "errors");
@@ -93,64 +92,16 @@ public Class Discover {
             }
         }
         cint total = values.Count(cases);
-        if (total < 0 || total > 1024)
+        // Line collectors can include a package or summary footer. Register
+        // enforces the aggregate limit after filtering non-test records.
+        if (total < 0 || total > 4096 && go + pytest == 0)
             return 31;
         cint index = 0;
         while (index < total) {
-            cint name = values.Item(cases, index);
-            cint command = values.Field(spec, "argv");
-            cint includeCase = 1;
-            if (ctest == 1) {
-                name = values.Field(name, "name");
-                values.Push(command, "--no-tests=error");
-                values.Push(command, "--output-on-failure");
-                values.Push(command, "-R");
-                cint pattern = AppCall(data, "pattern", name, 1, 0);
-                values.Replace(command, -1, pattern);
-            } else if (go == 1) {
-                cint test = values.StartsWith(name, "Test");
-                cint example = values.StartsWith(name, "Example");
-                cint fuzz = values.StartsWith(name, "Fuzz");
-                cint space = values.Contains(name, " ");
-                cint tab = values.Contains(name, "\t");
-                if (test + example + fuzz == 0 || space + tab > 0)
-                    includeCase = 0;
-                values.Push(command, "test");
-                values.Push(command, "-json");
-                values.Push(command, "-count=1");
-                values.Push(command, "-run");
-                cint exact = AppCall(data, "pattern", name, 1, 0);
-                values.Replace(command, -1, exact);
-                values.Replace(command, -1, package);
-            } else {
-                if (pytest == 1) {
-                    cint node = values.Contains(name, "::");
-                    cint indent = values.StartsWith(name, " ");
-                    if (node == 0 || indent == 1)
-                        includeCase = 0;
-                    values.Push(command, "-m");
-                    values.Push(command, "pytest");
-                    values.Push(command, "-q");
-                    values.Push(command, "--");
-                }
-                if (unit == 1) {
-                    values.Push(command, "-m");
-                    values.Push(command, "unittest");
-                    values.Push(command, "-v");
-                }
-                values.Replace(command, -1, name);
-            }
-            if (includeCase == 1) {
-                cint item = values.Object();
-                values.SetField(item, "id", suite);
-                values.SetField(item, "kind", kind);
-                values.SetField(item, "seconds", limit);
-                values.SetField(item, "argv", command);
-                cint result = AppCall(data, "register", item, name, 0);
-                if (result != 0)
-                    return result;
-            }
-            index = index + 1;
+            cint result = AppCall(data, "casebatch", spec, cases, index);
+            if (result != 0)
+                return result;
+            index = index + 256;
         }
         return 0;
     }

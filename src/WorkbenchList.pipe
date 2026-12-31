@@ -63,8 +63,8 @@ public Class WorkbenchList {
                     symbol = values.Literal("×");
                     checked = 1;
                 }
-                UiButton(ui, index + 13000, x, y, 32, 4, symbol, checked);
-                UiTree(ui, index + 10000, x + 38, y, width + -38, id, state, 0, active, tone);
+                UiButton(ui, index + 30000, x, y, 32, 4, symbol, checked);
+                UiTree(ui, index + 20000, x + 38, y, width + -38, id, state, 0, active, tone);
             }
             y = y + 36;
             index = index + 1;

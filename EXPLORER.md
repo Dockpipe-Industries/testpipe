@@ -37,8 +37,9 @@ dependency projects. Configure your runner to retain diagnostic artifacts.
 Output contains references and text. It does not bundle trace files.
 
 **Discover** executes collection under the same per-command limits as tests.
-Each collector can return up to 64 KiB. Split projects that exceed 1,024
-catalog entries across all adapters. Truncated listings are rejected. Select cases and
+Each collector can return up to 64 KiB. Split projects that exceed 4,096
+catalog entries across all adapters and explicit commands. Truncated listings
+are rejected. A single campaign can contain up to 1,024 cases. Select cases and
 choose **Run selected**, or **New campaign** to save the selection without
 starting it. Choose **Run remaining** to resume after a pause, **Retry failed**
 to retry the current failures once, or **Cancel campaign** to keep its evidence
@@ -47,8 +48,11 @@ cases after reopening a session. Results are recorded per attempt with revision,
 adapter, start time, duration and output in `tests.json.explorer/history.json`
 for a file named tests.json. Keep that directory private. It is capped at
 24 MiB and 1,024 attempts. You can still pause or cancel at the attempt limit.
-The runtime checks bytes at save time, so a test can run before an oversized
-save fails. Archive history while idle before approaching either limit.
+Before running a test, TestPipe estimates the compact JSON size, including escaped
+text, and reserves 400 KiB for output and fixed fields plus the selected test,
+campaign and revision. The estimate is conservative. A full history rejects
+execution before starting the runner. Pause and cancel do not require an attempt
+reservation. Archive history while idle before approaching either limit.
 An interrupted writer may leave a writer directory. Confirm there is no active
 writer before moving it aside. The local campaign store is not a cluster scheduler.
 

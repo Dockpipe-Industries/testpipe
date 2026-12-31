@@ -21,18 +21,14 @@ public Class Catalog {
         values.SetInteger(scope, "display", display);
         cint tests = values.Field(project, "tests");
         cint count = values.Count(tests);
-        if (tests != 0 && count < 0 || count > 1024)
+        if (tests != 0 && count < 0 || count > 4096)
             return 21;
         cint i = 0;
         while (i < count) {
-            cint test = values.Item(tests, i);
-            cint id = values.Field(test, "id");
-            cint kind = values.Literal("command");
-            values.SetField(test, "kind", kind);
-            cint status = AppCall(data, "register", test, id, 0);
+            cint status = AppCall(data, "register", tests, i, 1);
             if (status != 0)
                 return status;
-            i = i + 1;
+            i = i + 256;
         }
         if (discover == 1) {
             cint adapters = values.Field(project, "adapters");
