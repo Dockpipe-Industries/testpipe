@@ -1,0 +1,198 @@
+module TestPipe;
+
+extern C {
+    include "Transform.h";
+    opaque Input;
+    cint JsonBoolean(Ptr<Input> input, cint index);
+    cint JsonFormat(Ptr<Input> input, cint index);
+}
+
+/// <summary>Validate and normalize the historical PipeLang qualification bundle without running it.</summary>
+public Class PipeLangReport {
+    public static cint Import(Ptr<Input> input, JsonDocument values, cint matrix, cint metadata, cint report, cint progress, cint start) {
+        cint targets = values.Field(matrix, "targets");
+        cint targetCount = values.Count(targets);
+        cint operations = values.Field(matrix, "operations");
+        cint operationCount = values.Count(operations);
+        cint revision = values.Field(matrix, "sourceRevision");
+        cint revisionSize = values.ByteLength(revision);
+        cint promotion = values.Field(matrix, "promotion");
+        cint promoted = JsonBoolean(input, promotion);
+        if (targetCount != 35 || operationCount != 1158 || revisionSize < 0 || promoted < 0)
+            return 1;
+        cint index = values.Object();
+        cint i = 0;
+        while (i < targetCount) {
+            cint row = values.Item(targets, i);
+            cint descriptor = values.Field(row, "target");
+            cint id = values.Field(descriptor, "id");
+            cint profile = values.Field(descriptor, "profile");
+            cint owner = values.Field(descriptor, "owner");
+            cint idSize = values.ByteLength(id);
+            cint profileSize = values.ByteLength(profile);
+            cint ownerSize = values.ByteLength(owner);
+            cint prior = values.Get(index, id);
+            if (idSize < 1 || profileSize < 0 || ownerSize < 0 || prior != 0)
+                return 2;
+            values.Assign(index, id, descriptor);
+            i = i + 1;
+        }
+
+        cint mapping = values.Object();
+        cint unknown = values.Literal("unknown");
+        cint failed = values.Literal("failed");
+        cint blocked = values.Literal("blocked");
+        cint passed = values.Literal("passed");
+        values.SetField(mapping, "partial", unknown);
+        values.SetField(mapping, "untested on this candidate", unknown);
+        values.SetField(mapping, "failed in simulation", failed);
+        values.SetField(mapping, "physical evidence required", blocked);
+        values.SetField(mapping, "test host requires JavaScript", blocked);
+        values.SetField(mapping, "passed", passed);
+        values.SetField(mapping, "blocked", blocked);
+
+        cint labels = values.Array();
+        values.Push(labels, "candidate");
+        values.Push(labels, "reviewEvidence");
+        values.Push(labels, "earlier");
+        values.Push(labels, "baselineDisposition");
+        cint stories = values.Field(metadata, "stories");
+        cint desktop = values.Object();
+        cint seen = values.Object();
+        cint covered = values.Object();
+        cint results = values.Array();
+        cint desktopCount = 0;
+        if (start == 0) {
+            values.SetInteger(progress, "desktop", desktop);
+            values.SetInteger(progress, "seen", seen);
+            values.SetInteger(progress, "covered", covered);
+            values.SetInteger(progress, "results", results);
+        } else {
+            cint desktopHandle = values.Field(progress, "desktop");
+            desktop = values.Integer(desktopHandle);
+            cint seenHandle = values.Field(progress, "seen");
+            seen = values.Integer(seenHandle);
+            cint coveredHandle = values.Field(progress, "covered");
+            covered = values.Integer(coveredHandle);
+            cint resultsHandle = values.Field(progress, "results");
+            results = values.Integer(resultsHandle);
+            cint desktopCountHandle = values.Field(progress, "desktopCount");
+            desktopCount = values.Integer(desktopCountHandle);
+        }
+        cint position = start;
+        cint end = start + 256;
+        while (position < operationCount && position < end) {
+            cint item = values.Item(operations, position);
+            cint target = values.Field(item, "target");
+            cint test = values.Field(item, "operation");
+            cint targetInfo = values.Get(index, target);
+            cint length = values.ByteLength(test);
+            cint state = values.Field(item, "open");
+            cint open = JsonBoolean(input, state);
+            cint status = values.Field(item, "status");
+            cint outcome = values.Get(mapping, status);
+            if (targetInfo == 0 || length < 1 || open < 0 || outcome == 0)
+                return 3;
+            cint prefix = values.FormatInteger(length);
+            cint first = values.Join(prefix, ":", test);
+            cint pair = values.Join(first, "/", target);
+            cint duplicate = values.Get(seen, pair);
+            if (duplicate != 0)
+                return 4;
+            values.Assign(seen, pair, test);
+            values.Assign(covered, target, target);
+
+            cint isDesktop = values.StartsWith(test, "desktop-story-");
+            if (isDesktop == 1) {
+                cint stored = values.Get(desktop, test);
+                cint occurrences = 0;
+                if (stored != 0)
+                    occurrences = values.Integer(stored);
+                if (occurrences >= 7)
+                    return 5;
+                cint next = occurrences + 1;
+                cint number = values.Number(next);
+                values.Assign(desktop, test, number);
+                desktopCount = desktopCount + 1;
+            }
+
+            cint evidence = values.Array();
+            cint part = 0;
+            while (part < 4) {
+                cint label = values.Item(labels, part);
+                cint value = values.Get(item, label);
+                cint count = values.Count(value);
+                if (part == 0 && count < 0 || part == 2 && count < 0)
+                    return 6;
+                if (value != 0) {
+                    cint text = JsonFormat(input, value);
+                    cint attachment = values.Object();
+                    values.SetField(attachment, "label", label);
+                    values.SetField(attachment, "text", text);
+                    values.Append(evidence, attachment);
+                }
+                part = part + 1;
+            }
+            cint disposition = values.Literal("closed");
+            if (open == 1)
+                disposition = values.Literal("open");
+            cint detail = values.Join(status, " · ", disposition);
+            cint story = values.Get(stories, test);
+            cint storyLength = values.ByteLength(story);
+            if (storyLength > 0)
+                detail = values.Join(detail, " · ", story);
+            cint platform = values.Field(targetInfo, "profile");
+            cint team = values.Field(targetInfo, "owner");
+            cint platformLength = values.ByteLength(platform);
+            cint teamLength = values.ByteLength(team);
+            if (platformLength > 0)
+                detail = values.Join(detail, " · ", platform);
+            if (teamLength > 0)
+                detail = values.Join(detail, " · ", team);
+            cint result = values.Object();
+            values.SetField(result, "target", target);
+            values.SetField(result, "test", test);
+            values.SetField(result, "detail", detail);
+            values.SetField(result, "outcome", outcome);
+            values.SetField(result, "evidence", evidence);
+            values.Append(results, result);
+            position = position + 1;
+        }
+        if (position < operationCount) {
+            values.SetInteger(progress, "desktopCount", desktopCount);
+            values.SetInteger(progress, "next", position);
+            return 0;
+        }
+        values.SetInteger(progress, "next", 0);
+        cint distinct = values.Size(covered);
+        cint groups = values.Size(desktop);
+        if (distinct != 35 || groups != 53 || desktopCount != 371)
+            return 7;
+        cint context = values.Object();
+        cint fields = values.Array();
+        values.Push(fields, "workers");
+        values.Push(fields, "checks");
+        values.Push(fields, "time");
+        values.Push(fields, "digest");
+        cint fieldIndex = 0;
+        while (fieldIndex < 4) {
+            cint key = values.Item(fields, fieldIndex);
+            cint source = values.Get(metadata, key);
+            if (source != 0) {
+                cint display = JsonFormat(input, source);
+                values.Assign(context, key, display);
+            }
+            fieldIndex = fieldIndex + 1;
+        }
+        cint rev = JsonFormat(input, revision);
+        cint decision = JsonFormat(input, promotion);
+        values.SetField(context, "revision", rev);
+        values.SetField(context, "promotion", decision);
+        cint project = values.Literal("PipeLang");
+        values.SetInteger(report, "schema", 1);
+        values.SetField(report, "project", project);
+        values.SetField(report, "context", context);
+        values.SetField(report, "results", results);
+        return 0;
+    }
+}

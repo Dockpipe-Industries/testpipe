@@ -1,0 +1,78 @@
+module TestPipe.Application;
+
+extern C {
+    include "Document.h";
+    opaque Document;
+    cint AppProcess(Ptr<Document> data, cint arguments, cint seconds, cint completion);
+    cint AppCall(Ptr<Document> data, CString handler, cint first, cint second, cint third);
+    cint AppTime(Ptr<Document> data);
+    cint AppElapsed(Ptr<Document> data);
+}
+
+public Class Attempt {
+    /// <summary>Execute only the selected catalog entry, and retain its bounded evidence.</summary>
+    public static cint Run(Ptr<Document> data, JsonDocument values, cint scope, cint entry, cint name, cint revision) {
+        cint argv = values.Field(entry, "argv");
+        cint deadline = values.Field(entry, "seconds");
+        cint timeout = values.Integer(deadline);
+        cint selected = values.Field(entry, "id");
+        cint adapter = values.Field(entry, "adapter");
+        cint slot = values.IntegerField(entry, "patternSlot");
+        if (slot > 0) {
+            cint browser = values.Matches(adapter, "playwright");
+            cint test = values.Item(argv, slot);
+            cint anchored = 1;
+            if (browser == 1)
+                anchored = 0;
+            cint pattern = AppCall(data, "pattern", test, anchored, 0);
+            if (browser == 1) {
+                cint source = values.Item(argv, slot + 1);
+                cint escaped = AppCall(data, "pattern", source, 0, 0);
+                if (pattern == 0 || escaped == 0)
+                    return 18;
+                cint line = values.Field(entry, "sourceLine");
+                cint path = values.Join(escaped, ":", line);
+                values.Replace(argv, slot + 1, path);
+                pattern = values.Join(pattern, "(?: @.*)?$", 0);
+            }
+            if (pattern == 0)
+                return 18;
+            values.Replace(argv, slot, pattern);
+        }
+        cint start = AppTime(data);
+        cint completion = values.Object();
+        cint state = AppProcess(data, argv, timeout, completion);
+        if (state < 0)
+            return 18;
+        cint duration = AppElapsed(data);
+        cint log = values.Field(completion, "output");
+        cint outcome = values.Literal("failed");
+        if (state == 0)
+            outcome = AppCall(data, "outcome", entry, adapter, log);
+        if (state == 2)
+            outcome = values.Literal("timeout");
+        cint record = values.Object();
+        cint target = values.Literal("local");
+        cint detail = values.Field(completion, "message");
+        cint evidence = values.Array();
+        cint attachment = values.Object();
+        cint label = values.Literal("Combined output");
+        values.SetField(attachment, "label", label);
+        values.SetField(attachment, "text", log);
+        values.Replace(evidence, -1, attachment);
+        values.SetField(record, "target", target);
+        values.SetField(record, "test", selected);
+        values.SetField(record, "outcome", outcome);
+        values.SetField(record, "detail", detail);
+        values.SetField(record, "evidence", evidence);
+        cint attempt = values.Object();
+        values.SetField(attempt, "campaign", name);
+        values.SetField(attempt, "revision", revision);
+        values.SetField(attempt, "adapter", adapter);
+        values.SetField(attempt, "result", record);
+        values.SetField(attempt, "started", start);
+        values.SetField(attempt, "durationMs", duration);
+        values.SetInteger(scope, "attempt", attempt);
+        return 0;
+    }
+}

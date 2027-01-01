@@ -17,7 +17,7 @@ jobs:
       - name: Archive tracked package sources
         run: |
           mkdir -p bin
-          git archive --format=tar -o bin/testpipe-source.tar HEAD LICENSE README.md src qt native sdk packaging adapters desktop fixtures tests CMakeLists.txt results.schema.json
+          git archive --format=tar -o bin/testpipe-source.tar HEAD
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: testpipe-source

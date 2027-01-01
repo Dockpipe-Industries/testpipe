@@ -1,0 +1,85 @@
+module TestPipe.Application;
+
+extern C {
+    include "Document.h";
+    opaque Document;
+    cint AppOpen(Ptr<Document> data, CString suffix, CString filename, cint write);
+    void AppPublish(Ptr<Document> data, cint document);
+}
+
+public Class Widgets {
+    /// <summary>Read up to five recent attempts or named campaigns, without running discovery or disclosing commands.</summary>
+    public static cint Project(Ptr<Document> data, JsonDocument values, cint scope, cint config, cint campaigns, cint unused) {
+        cint state = AppOpen(data, ".explorer", "history.json", 0);
+        if (state == 0)
+            return 41;
+        cint title = values.Field(config, "project");
+        cint version = values.Field(config, "schema");
+        cint heading = values.Literal("Recent test results");
+        if (campaigns == 1)
+            heading = values.Literal("Test campaigns");
+        cint empty = values.Literal("No recorded activity yet.");
+        cint rows = values.Array();
+        cint keys = values.Keys(state);
+        cint fields = values.Count(keys);
+        if (fields > 0) {
+            cint stored = values.Field(state, "project");
+            cint same = values.Equal(title, stored);
+            cint schema = values.Field(state, "schema");
+            cint number = values.Integer(schema);
+            if (same != 1 || number != 1)
+                return 42;
+            cint source = values.Field(state, "history");
+            cint groups = values.Field(state, "campaigns");
+            if (campaigns == 1)
+                source = values.Keys(groups);
+            cint count = values.Count(source);
+            if (count < 0)
+                return 43;
+            cint index = 0;
+            cint cursor = count + -1;
+            while (index < 5 && index < count) {
+                cint label = 0;
+                cint status = 0;
+                if (campaigns == 1) {
+                    cint name = values.Item(source, index);
+                    cint group = values.Get(groups, name);
+                    cint tests = values.Field(group, "tests");
+                    cint size = values.CountText(tests);
+                    if (size == 0)
+                        return 44;
+                    cint countLabel = values.Join(size, " tests", 0);
+                    cint single = values.Matches(size, "1");
+                    if (single == 1)
+                        countLabel = values.Literal("1 test");
+                    label = values.Join(name, "  ·  ", countLabel);
+                    status = values.Field(group, "status");
+                } else {
+                    cint attempt = values.Item(source, cursor);
+                    cint result = values.Field(attempt, "result");
+                    label = values.Field(result, "test");
+                    status = values.Field(result, "outcome");
+                }
+                cint length = values.ByteLength(label);
+                cint statusLength = values.ByteLength(status);
+                if (length < 1 || statusLength < 1)
+                    return 45;
+                cint row = values.Object();
+                values.SetField(row, "test", label);
+                values.SetField(row, "target", heading);
+                values.SetField(row, "outcome", status);
+                values.Replace(rows, -1, row);
+                cursor = cursor + -1;
+                index = index + 1;
+            }
+        }
+        cint card = values.Object();
+        values.SetField(card, "schema", version);
+        values.SetField(card, "project", title);
+        values.SetField(card, "heading", heading);
+        values.SetField(card, "emptyCaption", empty);
+        values.SetField(card, "results", rows);
+        AppPublish(data, card);
+        return 0;
+    }
+}

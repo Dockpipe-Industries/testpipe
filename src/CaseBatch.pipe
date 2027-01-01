@@ -1,0 +1,109 @@
+module TestPipe.Application;
+
+extern C {
+    include "Document.h";
+    opaque Document;
+    cint AppCall(Ptr<Document> data, CString handler, cint first, cint second, cint third);
+}
+
+public Class CaseBatch {
+    /// <summary>Expand up to 256 collected names per handler invocation. Exact runner
+    /// patterns are needed only when the user selects a case for execution.</summary>
+    public static cint Expand(Ptr<Document> data, JsonDocument values, cint scope, cint spec, cint cases, cint start) {
+        cint suite = values.Field(spec, "id");
+        cint kind = values.Field(spec, "kind");
+        cint limit = values.Field(spec, "seconds");
+        cint ctest = values.Matches(kind, "ctest");
+        cint pipe = values.Matches(kind, "pipelang");
+        cint configured = values.Field(spec, "cases");
+        if (pipe == 1 && configured == 0)
+            ctest = 1;
+        cint go = values.Matches(kind, "go");
+        cint pytest = values.Matches(kind, "pytest");
+        cint unit = values.Matches(kind, "unittest");
+        cint package = values.Field(spec, "package");
+        if (package == 0)
+            package = values.Literal(".");
+        cint batch = values.Array();
+        cint total = values.Count(cases);
+        cint index = start;
+        while (index < total && index < start + 256) {
+            cint name = values.Item(cases, index);
+            cint command = values.Field(spec, "argv");
+            cint includeCase = 1;
+            if (ctest == 1) {
+                name = values.Field(name, "name");
+                values.Push(command, "--no-tests=error");
+                values.Push(command, "--output-on-failure");
+                values.Push(command, "-R");
+            } else if (go == 1) {
+                cint test = values.StartsWith(name, "Test");
+                cint example = values.StartsWith(name, "Example");
+                cint fuzz = values.StartsWith(name, "Fuzz");
+                cint space = values.Contains(name, " ");
+                cint tab = values.Contains(name, "\t");
+                if (test + example + fuzz == 0 || space + tab > 0)
+                    includeCase = 0;
+                values.Push(command, "test");
+                values.Push(command, "-json");
+                values.Push(command, "-count=1");
+                values.Push(command, "-run");
+            } else {
+                if (pytest == 1) {
+                    cint node = values.Contains(name, "::");
+                    cint indent = values.StartsWith(name, " ");
+                    if (node == 0 || indent == 1)
+                        includeCase = 0;
+                    values.Push(command, "-m");
+                    values.Push(command, "pytest");
+                    values.Push(command, "-q");
+                    values.Push(command, "--");
+                }
+                if (unit == 1) {
+                    values.Push(command, "-m");
+                    values.Push(command, "unittest");
+                    values.Push(command, "-v");
+                }
+                values.Replace(command, -1, name);
+            }
+            if (includeCase == 1) {
+                cint item = values.Object();
+                values.SetField(item, "id", suite);
+                values.SetField(item, "kind", kind);
+                values.SetField(item, "seconds", limit);
+                values.SetField(item, "name", name);
+                if (pytest == 1) {
+                    // Skip a Windows drive prefix. Keep the full node ID in argv.
+                    cint separator = values.FindAny(name, 0, ":");
+                    cint length = values.ByteLength(name);
+                    cint found = 0;
+                    while (separator >= 0 && separator + 1 < length && found == 0) {
+                        cint following = separator + 1;
+                        cint colon = values.ByteAt(name, following);
+                        if (colon == 58)
+                            found = 1;
+                        else
+                            separator = values.FindAny(name, following, ":");
+                    }
+                    if (found == 0 || separator == 0)
+                        return 31;
+                    cint path = values.Slice(name, 0, separator);
+                    values.SetField(item, "location", path);
+                }
+                // Include the pattern slot in argument validation during discovery.
+                if (go + ctest == 1) {
+                    cint slot = values.Count(command);
+                    values.SetInteger(item, "patternSlot", slot);
+                    values.Append(command, name);
+                }
+                if (go == 1)
+                    values.Append(command, package);
+                values.SetField(item, "argv", command);
+                values.Append(batch, item);
+            }
+            index = index + 1;
+        }
+        cint result = AppCall(data, "register", batch, 0, 0);
+        return result;
+    }
+}

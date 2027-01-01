@@ -1,0 +1,34 @@
+module TestPipe.Application;
+
+extern C {
+    include "Document.h";
+    opaque Document;
+}
+
+public Class Pattern {
+    /// <summary>Quote a runner's literal test name or file path, optionally matching the entire name.</summary>
+    public static cint Quote(Ptr<Document> data, JsonDocument values, cint scope, cint name, cint anchored, cint unused) {
+        cint size = values.ByteLength(name);
+        if (size < 1)
+            return 0;
+        cint pattern = values.Literal("");
+        if (anchored == 1)
+            values.AppendText(pattern, "^");
+        cint start = 0;
+        while (start < size) {
+            cint special = values.FindAny(name, start, "\\.^$|()[]{}*+?");
+            if (special < 0) {
+                values.AppendRange(pattern, name, start, size);
+                start = size;
+            } else {
+                values.AppendRange(pattern, name, start, special);
+                values.AppendText(pattern, "\\");
+                start = special + 1;
+                values.AppendRange(pattern, name, special, start);
+            }
+        }
+        if (anchored == 1)
+            values.AppendText(pattern, "$");
+        return pattern;
+    }
+}

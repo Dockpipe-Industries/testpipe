@@ -1,0 +1,189 @@
+module TestPipe.Application;
+
+extern C {
+    include "Scene.h";
+    opaque Scene;
+    cint UiCall(Ptr<Scene> ui, cint method, cint first, cint second);
+    void UiPresent(Ptr<Scene> ui, cint title, cint summary, cint evidence);
+    cint UiContains(Ptr<Scene> ui, cint value, cint query);
+    cint UiFieldText(Ptr<Scene> ui, cint id);
+}
+
+public Class WorkbenchData {
+    /// <summary>Index the latest result and ordered attempts without treating saved commands as executable input.</summary>
+    public static cint Bind(Ptr<Scene> ui, JsonDocument values, cint model, cint sourceDocument, cint refresh, cint page) {
+        if (refresh == 1) {
+            cint data = sourceDocument;
+            cint name = values.Field(data, "project");
+            cint revision = values.Field(data, "revision");
+            cint campaign = values.Field(data, "campaign");
+            cint groups = values.Field(data, "campaigns");
+            cint group = values.Get(groups, campaign);
+            cint status = values.Field(group, "status");
+            cint options = values.Keys(groups);
+            cint catalog = values.Field(data, "catalog");
+            cint history = values.Field(data, "history");
+            cint results = values.Field(data, "results");
+            cint latest = values.Object();
+            cint attempts = values.Object();
+            cint ids = values.Array();
+            cint entries = values.Object();
+            cint count = values.Size(catalog);
+            cint total = values.Size(history);
+            cint size = values.Size(results);
+            if (count > 4096 || total > 1024 || size > 1024 || name == 0)
+                return 1;
+            cint i = 0;
+            while (i < count) {
+                cint item = values.ItemOrMissing(catalog, i);
+                cint key = values.Field(item, "id");
+                values.Append(ids, key);
+                values.Assign(entries, key, item);
+                i = i + 1;
+            }
+            if (group != 0)
+                ids = values.Field(group, "tests");
+            cint j = 0;
+            while (j < total) {
+                cint record = values.ItemOrMissing(history, j);
+                cint result = values.Field(record, "result");
+                cint id = values.Field(result, "test");
+                cint positions = values.Get(attempts, id);
+                if (positions == 0)
+                    positions = values.Array();
+                cint number = values.Number(j);
+                values.Append(positions, number);
+                values.Assign(attempts, id, positions);
+                j = j + 1;
+            }
+            cint k = 0;
+            while (k < size) {
+                cint row = values.ItemOrMissing(results, k);
+                cint test = values.Field(row, "test");
+                cint outcome = values.Field(row, "outcome");
+                values.Assign(latest, test, outcome);
+                k = k + 1;
+            }
+            UiPresent(ui, name, 0, 0);
+            values.SetField(model, "title", name);
+            values.SetField(model, "revision", revision);
+            values.SetField(model, "campaign", campaign);
+            values.SetField(model, "status", status);
+            values.SetField(model, "options", options);
+            values.SetField(model, "entries", entries);
+            values.SetField(model, "all", ids);
+            values.SetField(model, "latest", latest);
+            values.SetField(model, "attempts", attempts);
+            values.SetInteger(model, "attempt", 0);
+            values.SetInteger(model, "total", total);
+            cint rendered = UiCall(ui, 0, 0, 0);
+            return rendered;
+        }
+        // Each page shares only request-local handles. Keep the last suite
+        // across pages so a large suite has one header and one collapse state.
+        if (refresh == 2) {
+            cint all = values.IntegerField(page, "all");
+            cint length = values.Size(all);
+            cint lookup = values.IntegerField(page, "entries");
+            cint states = values.IntegerField(page, "latest");
+            cint query = UiFieldText(ui, 9);
+            cint filter = values.IntegerField(model, "filter");
+            cint collapsed = values.Field(model, "collapsed");
+            cint visible = values.IntegerField(page, "visible");
+            cint membership = values.IntegerField(page, "membership");
+            cint list = values.IntegerField(page, "rows");
+            cint previous = values.IntegerField(page, "previous");
+            cint hidden = values.IntegerField(page, "hidden");
+            cint start = values.IntegerField(page, "start");
+            cint index = start;
+            while (index < length && index < start + 512) {
+                cint value = values.ItemOrMissing(all, index);
+                cint entry = values.Get(lookup, value);
+                cint suite = values.Field(entry, "suite");
+                cint adapter = values.Field(entry, "adapter");
+                cint direct = values.Matches(adapter, "command");
+                if (direct == 1 || suite == 0)
+                    suite = values.Literal("Local tests");
+                cint source = values.Field(entry, "source");
+                cint text = values.Join(suite, " ", value);
+                text = values.Join(text, " ", source);
+                cint matches = UiContains(ui, text, query);
+                cint state = values.Get(states, value);
+                cint passed = values.Matches(state, "passed");
+                cint skipped = values.Matches(state, "skipped");
+                cint bucket = 12;
+                if (state == 0)
+                    bucket = 13;
+                if (passed == 1)
+                    bucket = 11;
+                if (skipped == 1)
+                    bucket = 14;
+                if (matches == 1 && (filter == 0 || filter == bucket)) {
+                    cint same = values.Equal(previous, suite);
+                    if (same == 0) {
+                        cint header = values.Object();
+                        values.SetField(header, "group", suite);
+                        values.Append(list, header);
+                        previous = suite;
+                        hidden = values.Find(collapsed, suite);
+                    }
+                    if (hidden < 0) {
+                        cint leaf = values.Object();
+                        values.SetField(leaf, "id", value);
+                        values.Append(list, leaf);
+                        values.Append(visible, value);
+                        values.Assign(membership, value, value);
+                    }
+                }
+                index = index + 1;
+            }
+            values.SetInteger(page, "previous", previous);
+            values.SetInteger(page, "hidden", hidden);
+            return 0;
+        }
+        cint all = values.Field(model, "all");
+        cint length = values.Size(all);
+        cint lookup = values.Field(model, "entries");
+        cint states = values.Field(model, "latest");
+        cint visible = values.Array();
+        cint list = values.Array();
+        cint cursor = values.Object();
+        values.SetInteger(cursor, "all", all);
+        values.SetInteger(cursor, "entries", lookup);
+        values.SetInteger(cursor, "latest", states);
+        values.SetInteger(cursor, "visible", visible);
+        cint members = values.Object();
+        values.SetInteger(cursor, "membership", members);
+        values.SetInteger(cursor, "rows", list);
+        cint offset = 0;
+        while (offset < length) {
+            values.SetInteger(cursor, "start", offset);
+            cint result = UiCall(ui, 0, 2, cursor);
+            if (result != 0)
+                return result;
+            offset = offset + 512;
+        }
+        values.SetField(model, "rows", list);
+        values.SetField(model, "visible", visible);
+        cint selected = values.Field(model, "selected");
+        cint retained = values.Array();
+        cint marked = values.Size(selected);
+        cint position = 0;
+        while (position < marked) {
+            cint candidate = values.ItemOrMissing(selected, position);
+            cint shown = values.Get(members, candidate);
+            if (shown != 0)
+                values.Append(retained, candidate);
+            position = position + 1;
+        }
+        values.SetField(model, "selected", retained);
+        cint current = values.Field(model, "current");
+        cint present = values.Get(members, current);
+        if (present == 0) {
+            current = values.ItemOrMissing(visible, 0);
+            values.SetField(model, "current", current);
+            values.SetInteger(model, "attempt", 0);
+        }
+        return 0;
+    }
+}

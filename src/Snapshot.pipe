@@ -1,0 +1,36 @@
+module TestPipe.Application;
+
+extern C {
+    include "Document.h";
+    opaque Document;
+    void AppPublish(Ptr<Document> data, cint value);
+    cint AppCall(Ptr<Document> data, CString handler, cint first, cint second, cint third);
+}
+
+public Class Snapshot {
+    /// <summary>Return public test metadata without exposing executable paths or arguments.</summary>
+    public static cint Publish(Ptr<Document> data, JsonDocument values, cint scope, cint project, cint name, cint state) {
+        cint view = values.Object();
+        cint schema = values.Field(project, "schema");
+        cint title = values.Field(project, "project");
+        cint revision = values.Field(project, "revision");
+        if (revision == 0)
+            revision = values.Literal("");
+        cint groups = values.Field(state, "campaigns");
+        cint latest = AppCall(data, "latest", state, name, revision);
+        cint rows = values.Values(latest);
+        cint history = values.IntegerField(scope, "visible");
+        cint session = values.IntegerField(scope, "session");
+        cint catalog = values.Field(session, "public");
+        values.SetField(view, "schema", schema);
+        values.SetField(view, "project", title);
+        values.SetField(view, "revision", revision);
+        values.SetField(view, "campaign", name);
+        values.SetField(view, "campaigns", groups);
+        values.SetField(view, "catalog", catalog);
+        values.SetField(view, "history", history);
+        values.SetField(view, "results", rows);
+        AppPublish(data, view);
+        return 0;
+    }
+}

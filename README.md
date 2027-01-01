@@ -1,65 +1,90 @@
 # TestPipe
 
-Explore native tests, run local campaigns and compare evidence across targets.
-For native rendering follow the [PipeKit build](native/README.md).
-Start with [Test Explorer and campaigns](EXPLORER.md). The standalone CLI,
-Qt frontend, browser server, optional native widget module and Dockpipe package
-share one project format. The legacy dashboard binary is also installed.
+TestPipe runs local tests, tracks campaigns and compares evidence across
+targets. The CLI, standalone PipeKit desktop, browser server and DockPipe
+package use the same [project file](fixtures/project.json). See
+[Test Explorer and campaigns](EXPLORER.md) for multi-language suites.
 
+## Source and toolchain
 
-Build this directory independently on Linux, macOS or Windows 10+ with
-CMake 3.18+, a C++17 compiler and nlohmann_json 3.10+ (CMake config package).
-The browser page and HTTP server are part of the executable. Neither a
-DockPipe install nor an internet connection is required at runtime.
+The application, adapters, workspace selection and views live in [src](src).
+[Build.pipe](Build.pipe) declares the target graph and [Package.pipe](Package.pipe)
+creates the DockPipe manifest and workflow. TestPipe has no handwritten C++
+or project-specific native build scripts. The PipeView SDK supplies the native
+runtime, translation and platform compiler driver. Its generated C++ stays in
+the output directory. The optional browser pages, language reporter examples,
+test harnesses and sample programs retain their own languages.
 
-CMake downloads the pinned cpp-httplib 0.20.1 header during configuration.
-For an offline build, pass `-DHTTPLIB_HEADER=/absolute/path/to/httplib.h`
-with that exact version. Tests, the example setup, staging and the optional
-importer use Python 3. Pass `-DBUILD_TESTING=OFF` for a binary-only build.
-When distributing binaries include the MIT notices for nlohmann/json and
-cpp-httplib. Build and stage separately for each OS and architecture.
+The [CI workflow](.github/workflows/ci.yml) pins the SDK release, both
+compiler revisions and PipeKit.Controls. Use trusted sources only. Export
+executes the compiled project plan. Keep the disposable registry and local
+build keys private. Transfer only the portable directory to other hosts.
 
-## Linux and macOS
+### Export once
 
-Use GCC or Clang on Linux and Apple Clang on macOS. Install the nlohmann
-JSON development package (for example nlohmann-json3-dev on Debian or
-nlohmann-json via Homebrew). Run these commands from the dashboard directory.
+Use Linux x64 with Bash, OpenSSL, curl, jq, coreutils, tar, CMake and a
+C++20 compiler. Run from a clean checkout with a new build directory.
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-ctest --test-dir build --output-on-failure
+set -euo pipefail
+mkdir -p .ci/{compiler,forms,controls}
+curl -fsSL https://codeload.github.com/Dockpipe-Industries/pipelang/tar.gz/01ec84beda3d7102f083844b190686315ffa0453 | tar -xz --strip-components=1 -C .ci/compiler
+curl -fsSL https://codeload.github.com/Dockpipe-Industries/pipelang/tar.gz/22cfb6794ed0db8ba3ee3bbcc08300214287a750 | tar -xz --strip-components=1 -C .ci/forms
+curl -fsSL https://codeload.github.com/Dockpipe-Industries/pipekit/tar.gz/f4b8d6ce8658158aa0f9b4886658e6e59b06c73a | tar -xz --strip-components=1 -C .ci/controls
+mkdir .ci/inputs
+base=https://github.com/Dockpipe-Industries/pipelang/releases/download/sdk-dev-609e5fa16998c6a57675cdeb1cd05e7b8aab96f6
+curl -fsSL --retry 3 "$base/pipelang-sdk-linux-x64.tar.gz" -o .ci/sdk.tar.gz
+echo "9059677cb30ede3c180b3a18ef467e9816daef6b5724dfa1c589d9d5b6c9df83  .ci/sdk.tar.gz" | sha256sum -c -
+tar -C .ci -xzf .ci/sdk.tar.gz sdk
+curl -fsSL --retry 3 https://raw.githubusercontent.com/yhirose/cpp-httplib/v0.20.1/httplib.h -o .ci/inputs/httplib.h
+curl -fsSL --retry 3 https://raw.githubusercontent.com/nothings/stb/f0569113c93ad095470c54bf34a17b36646bbbb5/stb_truetype.h -o .ci/inputs/stb_truetype.h
+curl -fsSL --retry 3 https://codeload.github.com/vercel/geist-font/tar.gz/d07fbc10040381664adb11ca590ba9402ee1914c -o .ci/inputs/fonts.tgz
+bash .ci/compiler/sdk/pipeview/project/build . .ci/sdk .ci/controls/packages/PipeKit.Controls .ci/inputs .ci/forms build
+grep -qx 'downloads=0' build/generated/project/.pipelang/install.receipt
+```
+
+### Build on the target
+
+Copy build/portable to each target. Install SDL2 development files and
+use CMake 3.21 or newer and a C++20 compiler. On Linux with libsdl2-dev
+run the following.
+
+```sh
+cmake -S build/portable -B native -DCMAKE_BUILD_TYPE=Release
+cmake --build native --config Release --parallel 2
+cmake --build native --config Release --target stage-package
+```
+
+On macOS set SDL_ROOT to the absolute directory containing SDL2.framework
+and copy the framework beside the executables. On Windows use the Visual
+Studio x64 generator and set SDL_ROOT to the extracted SDL VC directory.
+Windows executables are in native/Release and have the .exe suffix.
+The managed package is in native/slice. Use a fresh destination when staging.
+
+## Try a project
+
+```sh
 python3 fixtures/configure.py build/example
-build/testpipe inspect build/example/project.json
-build/testpipe export build/example/project.json > build/report.html
-build/testpipe serve build/example/project.json
+bin=native
+config=build/example/project.json
+"$bin/testpipe" inspect "$config"
+"$bin/testpipe-native" "$config"
+"$bin/testpipe-native" explore "$config"
+"$bin/testpipe" run freezing-point "$config"
+"$bin/testpipe" serve "$config"
 ```
 
-## Windows PowerShell
-
-Use Visual Studio 2022 with the C++ workload and Windows SDK, or recent
-MinGW-w64 with afunix.h. This example uses the Visual Studio generator.
-When using vcpkg, install nlohmann-json and supply its CMake toolchain file
-at configure time. The executable uses the static MSVC runtime.
-
-```powershell
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release
-ctest --test-dir build -C Release --output-on-failure
-python fixtures/configure.py build/example
-$dashboard = ".\build\Release\testpipe.exe"
-& $dashboard inspect build/example/project.json
-& $dashboard run freezing-point build/example/project.json
-& $dashboard serve-local build/example/project.json
-```
-
+Select a matrix cell to inspect evidence. Hover to see test names. Use the
+outcome totals and search to filter. A dash indicates no matching result.
+The standalone desktop also accepts testpipe.results and testpipe.campaigns
+in place of explore for the compact views.
 The example setup creates a new directory with the absolute interpreter
 path for this machine. Use a fresh directory for each setup. The checked-in
 fixture alone assumes /usr/bin/python3. Test commands are native executables.
 On Windows, supply python.exe, pwsh.exe or another actual program as argv[0].
 Pass each argument separately without shell quoting.
 
-With Playwright and Chromium available, run `node tests/browser.cjs build/testpipe`
+With Playwright and Chromium available, run `node tests/browser.cjs native/testpipe`
 to check the live and offline browser views.
 
 Open the printed loopback URL or the exported offline HTML. Search evidence,
@@ -71,8 +96,8 @@ connect may read the snapshot. Keep private evidence off shared machines.
 ## Running trusted local tests
 
 ```sh
-build/testpipe run freezing-point build/example/project.json > updated.json
-build/testpipe serve-local build/example/project.json
+native/testpipe run freezing-point build/example/project.json > updated.json
+native/testpipe serve-local build/example/project.json
 ```
 
 Use `run-default CONFIG` to run the single ID explicitly named by the
@@ -105,7 +130,7 @@ of label/text pairs. Outcomes are passed, failed, skipped, blocked, timeout
 and unknown. Each input JSON file is limited to 32 MiB. Evidence is inert
 text. Test definitions are read only from the trusted project file.
 
-The optional [PipeLang adapter](adapters/pipelang.py) accepts a completed
+The optional [PipeLang adapter](src/PipeLangReport.pipe) accepts a completed
 [offline dashboard](https://github.com/Dockpipe-Industries/pipelang/pull/423)
 or its impact.json. A directory selects impact.json. Run upstream archive
 verification before conversion. This viewer checks matrix structure and
@@ -116,76 +141,49 @@ context. Simulation failure maps to failed, unmet prerequisites map to
 blocked, and partial or untested results map to unknown.
 
 ```sh
-python3 adapters/pipelang.py /path/to/index.html > results.json
+native/testpipe-import /path/to/index.html > results.json
 echo '{"schema":1,"project":"PipeLang","report":"results.json"}' > project.json
-build/testpipe export project.json > offline.html
+native/testpipe export project.json > offline.html
 ```
 
 ## Optional DockPipe integration
 
-Use a Dockpipe build supporting standalone package launch. Staging into a
-directory named `qualification-dashboard` preserves the former package name.
-
-Use an absolute reviewed DockPipe binary with package launch support.
-Configure CMake with `-DDOCKPIPE_BIN=/absolute/path/to/dockpipe` (including
-.exe on Windows) to also run the native managed CLI and HTTP checks in
-CTest. They compile a temporary package, compare direct and managed results
-and check that a missing run-tests grant blocks execution. No Bash is
-needed for the package launcher or CTest.
-
-For Linux or macOS, set DOCKPIPE_BIN to the absolute CLI path.
+Use a CLI and desktop with the standalone application and PipeView contracts.
+Install only trusted packages. The CLI package contains a single native command
+and eight named entries. Use a separate store per target architecture.
 
 ```sh
-python3 packaging/stage.py build/testpipe build/testpipe
-"$DOCKPIPE_BIN" package compile workflow --from "$PWD/build/testpipe" --workdir "$PWD"
-"$DOCKPIPE_BIN" package launch --config build/example/project.json --allow host-exec,read-report testpipe cli
-"$DOCKPIPE_BIN" package launch --config build/example/project.json --allow host-exec,read-report,run-tests testpipe run
-"$DOCKPIPE_BIN" package launch --config build/example/project.json --allow host-exec,read-report,loopback,run-tests testpipe interactive
+dockpipe package compile workflow --from native/slice --workdir .
+dockpipe package launch --config build/example/project.json --allow host-exec,read-report testpipe cli
+dockpipe package launch --config build/example/project.json --allow host-exec,read-report,run-tests testpipe run
 ```
 
-On Windows, use the PowerShell build above and set $env:DOCKPIPE_BIN to
-the absolute path of dockpipe.exe.
+To stage a fresh package from the current binary use
+`native/testpipe-package native/testpipe build/another-slice`.
+The packager refuses existing destinations and verifies the copied executable.
+Running it without arguments prints the compiled build graph.
 
-```powershell
-python packaging/stage.py $dashboard build/testpipe
-& $env:DOCKPIPE_BIN package compile workflow --from build/testpipe --workdir .
-& $env:DOCKPIPE_BIN package launch --config build/example/project.json --allow "host-exec,read-report,run-tests" testpipe run
-& $env:DOCKPIPE_BIN package launch --config build/example/project.json --allow "host-exec,read-report,loopback,run-tests" testpipe interactive
+In DockPipe open **Packages → Installed → TestPipe → Open package**.
+Select the configured project and entry. The native host uses the matching
+PipeView export. The display module also supplies the Files action and
+dashboard cards. The optional workflow wrapper uses Bash and expects
+DOCKPIPE_BIN, DASHBOARD_CONFIG and DASHBOARD_ALLOW. Direct package launch
+works without Bash.
+
+## Verification
+
+Run the following after building. Supply the absolute DockPipe CLI path for
+managed tests. The browser checks require Playwright and its Chromium runtime.
+
+```sh
+python3 tests/register_native.py native/testpipe native/qualification
+ctest --test-dir native/qualification --no-tests=error --output-on-failure
+python3 tests/managed.py native/testpipe "$DOCKPIPE_BIN"
+python3 tests/explorer.py native/testpipe "$DOCKPIPE_BIN"
+node tests/browser.cjs native/testpipe
+node tests/explorer.cjs native/testpipe
 ```
 
-The stage destination must be new. Keep each platform in its own package
-store because the package identity is shared. The cli entry inspects reports,
-ui serves read-only with host-exec,read-report,loopback, run invokes
-run-default, and interactive serves the test picker. Grants authorize native
-execution for one invocation. Install only trusted archives for your host.
-
-The separate Bash smoke test and inspect workflow use the existing DockPipe
-script runtime. The wrapper expects DOCKPIPE_BIN, DASHBOARD_CONFIG and
-DASHBOARD_ALLOW. On Windows these optional scripts require Git Bash.
-
-## Native Qt desktop
-
-Set `-DDASHBOARD_QT=ON` when configuring with Qt 6 Widgets installed.
-Enable Qt Test for the desktop checks. The optional `testpipe-qt` program
-sits beside `testpipe`. Launch it with a project file or choose one with
-Browse. After loading a report, use **Project** to change the configuration.
-Inspect results, filter rows, select evidence or choose **Run default
-test** and confirm. The selected test comes from the trusted project's
-`defaultTest`. Deploy the usual Qt runtime and platform plugins when moving
-the desktop frontend to another computer.
-
-**Matrix** puts targets down the left and tests across the top. Wider reports
-use numbered columns. Hover for test names or select a cell with the mouse
-or arrow keys to inspect its evidence. A dash means no matching result.
-For repeated runs the cell shows the last matching record in report order.
-**Results** lists every matching run. Select a count to filter by outcome or
-**All results** to clear that filter. Search also matches evidence text.
-Filtering and selecting cells never start a test.
-
-For the embedded view, use the launcher and CLI built with standalone
-support. Open **Packages → Installed → TestPipe → Open
-package** in the project containing the compiled archive. Choose the cli
-entry to inspect, or run to execute the configured default test. Both
-render natively in the same Qt widget. The ui and interactive entries open
-the browser. Use Stop to close a managed server. With DOCKPIPE_BIN set in
-CMake, CTest exercises the Qt widget with both launch paths offscreen.
+Explorer exercises CTest and Go when installed. Set TEST_PYTEST=1 and
+PLAYWRIGHT_CLI to the installed playwright/cli.js to exercise both adapters.
+Make playwright resolvable by Node from the temporary project via NODE_PATH.

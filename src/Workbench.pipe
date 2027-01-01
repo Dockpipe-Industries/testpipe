@@ -1,0 +1,225 @@
+module TestPipe.Application;
+
+extern C {
+    include "Scene.h";
+    opaque Scene;
+    void UiResetScroll(Ptr<Scene> ui);
+    void UiMessage(Ptr<Scene> ui, cint message);
+    void UiEdit(Ptr<Scene> ui, cint id, cint limit);
+    void UiWriteField(Ptr<Scene> ui, cint id, cint value);
+    void UiFocus(Ptr<Scene> ui, cint id);
+    cint UiCall(Ptr<Scene> ui, cint method, cint first, cint second);
+}
+
+public Class Workbench {
+    /// <summary>Route native explorer gestures. Discovery and execution always require explicit confirmation.</summary>
+    public static cint Change(Ptr<Scene> ui, JsonDocument values, cint model, cint sourceDocument, cint action, cint focus) {
+        cint empty = values.Array();
+        cint blank = values.Literal("");
+        cint modal = values.IntegerField(model, "modal");
+        cint busy = values.IntegerField(model, "busy");
+        if (action == -1) {
+            values.SetField(model, "campaign", blank);
+            values.SetField(model, "collapsed", empty);
+            values.SetField(model, "selected", empty);
+            UiEdit(ui, 9, 512);
+            cint start = UiCall(ui, 1, 0, 0);
+            return start;
+        }
+        if (action == -3) {
+            values.SetInteger(model, "busy", 0);
+            values.SetInteger(model, "pause", 0);
+            values.SetField(model, "queue", empty);
+            cint document = sourceDocument;
+            cint prior = values.Field(document, "campaign");
+            if (prior == 0)
+                prior = blank;
+            values.SetField(model, "campaign", prior);
+            return 0;
+        }
+        if (action == -2) {
+            values.SetInteger(model, "busy", 0);
+            UiMessage(ui, blank);
+            cint updated = UiCall(ui, 0, 1, 0);
+            if (updated != 0)
+                return 1;
+            cint operation = values.IntegerField(model, "operation");
+            cint paused = values.IntegerField(model, "pause");
+            if (paused == 1) {
+                values.SetInteger(model, "pause", 0);
+                values.SetField(model, "queue", empty);
+                cint name = values.Field(model, "campaign");
+                cint length = values.Size(name);
+                if (length > 0) {
+                    cint stopped = UiCall(ui, 1, 8, 0);
+                    return stopped;
+                }
+                return 0;
+            }
+            if (operation == 3 || operation == 5 || operation == 6) {
+                cint advanced = UiCall(ui, 1, operation, 1);
+                return advanced;
+            }
+            values.SetField(model, "selected", empty);
+            return 0;
+        }
+        if (busy == 1) {
+            if (action == 8 || action == -4) {
+                values.SetInteger(model, "pause", 1);
+                cint waiting = values.Literal("Pausing after this test");
+                UiMessage(ui, waiting);
+            }
+            return 0;
+        }
+        if (action == -4 || action == 18) {
+            values.SetInteger(model, "modal", 0);
+            values.SetField(model, "queue", empty);
+            UiFocus(ui, 0);
+            return 0;
+        }
+        if (modal == 4) {
+            cint options = values.Field(model, "options");
+            cint optionCount = values.Size(options);
+            if (action >= 3000 && action <= 3000 + optionCount) {
+                cint selectedName = blank;
+                if (action > 3000)
+                    selectedName = values.ItemOrMissing(options, action + -3001);
+                values.SetField(model, "campaign", selectedName);
+                UiWriteField(ui, 9, blank);
+                values.SetField(model, "collapsed", empty);
+                values.SetInteger(model, "filter", 0);
+                values.SetInteger(model, "modal", 0);
+                UiResetScroll(ui);
+                cint changed = UiCall(ui, 1, 0, 0);
+                return changed;
+            }
+            return 0;
+        }
+        if (modal != 0) {
+            if (modal == 2 && action == -5 && focus == 20)
+                UiEdit(ui, 20, 100);
+            if (action == 19) {
+                cint sent = UiCall(ui, 1, modal, 1);
+                if (sent == 0) {
+                    values.SetInteger(model, "modal", 0);
+                    UiFocus(ui, 0);
+                }
+            }
+            return 0;
+        }
+        UiMessage(ui, blank);
+        if (action == 4) {
+            values.SetInteger(model, "modal", 4);
+            UiResetScroll(ui);
+            UiFocus(ui, 3000);
+            return 0;
+        }
+        if (action == 7 || action == 8) {
+            cint group = values.Field(model, "campaign");
+            cint named = values.Size(group);
+            if (named == 0) {
+                cint choose = values.Literal("Choose a campaign first");
+                UiMessage(ui, choose);
+                return 0;
+            }
+            if (action == 8) {
+                cint pause = UiCall(ui, 1, 8, 0);
+                return pause;
+            }
+        }
+        if (action >= 1 && action <= 7) {
+            if (action != 1 && action != 7) {
+                cint mode = action;
+                if (action == 2)
+                    mode = 3;
+                cint prepared = UiCall(ui, 1, mode, 0);
+                if (prepared != 0) {
+                    cint warning = values.Literal("No eligible tests. Check the selection or campaign.");
+                    UiMessage(ui, warning);
+                    return 0;
+                }
+            }
+            values.SetInteger(model, "modal", action);
+            UiFocus(ui, 18);
+            if (action == 2) {
+                UiWriteField(ui, 20, blank);
+                UiFocus(ui, 20);
+            }
+            return 0;
+        }
+        if (action == 15 || action == 16)
+            values.SetInteger(model, "changes", action + -15);
+        if (action == 22 || action == 23) {
+            cint attempt = values.IntegerField(model, "attempt");
+            if (action == 22)
+                attempt = attempt + 1;
+            if (action == 23 && attempt > 0)
+                attempt = attempt + -1;
+            values.SetInteger(model, "attempt", attempt);
+            UiFocus(ui, action);
+        }
+        if (action == 21) {
+            cint visible = values.Field(model, "visible");
+            cint marked = values.Field(model, "selected");
+            cint count = values.Size(visible);
+            cint checked = values.Size(marked);
+            if (count == checked)
+                visible = empty;
+            values.SetField(model, "selected", visible);
+        }
+        if (action >= 20000 && action < 40000) {
+            cint index = action + -20000;
+            if (action >= 30000)
+                index = index + -10000;
+            cint list = values.Field(model, "rows");
+            cint row = values.ItemOrMissing(list, index);
+            cint id = values.Field(row, "id");
+            if (id == 0)
+                return 0;
+            values.SetField(model, "current", id);
+            values.SetInteger(model, "attempt", 0);
+            UiFocus(ui, action);
+            if (action >= 30000) {
+                cint selection = values.Field(model, "selected");
+                cint found = values.Find(selection, id);
+                if (found < 0)
+                    values.Append(selection, id);
+                else
+                    values.RemoveAt(selection, found);
+                values.SetField(model, "selected", selection);
+            }
+        }
+        cint redraw = 0;
+        if (action >= 4000 && action < 20000) {
+            cint rows = values.Field(model, "rows");
+            cint header = values.ItemOrMissing(rows, action + -4000);
+            cint suite = values.Field(header, "group");
+            cint closed = values.Field(model, "collapsed");
+            cint found = values.Find(closed, suite);
+            if (found < 0)
+                values.Append(closed, suite);
+            else
+                values.RemoveAt(closed, found);
+            values.SetField(model, "collapsed", closed);
+            redraw = 1;
+        }
+        if (action == -5 && focus == 9) {
+            UiEdit(ui, 9, 512);
+            redraw = 1;
+        }
+        if (action >= 10 && action <= 14) {
+            cint filter = action;
+            if (action == 10)
+                filter = 0;
+            values.SetInteger(model, "filter", filter);
+            redraw = 1;
+        }
+        if (redraw == 1) {
+            values.SetField(model, "selected", empty);
+            UiResetScroll(ui);
+            cint rebuilt = UiCall(ui, 0, 0, 0);
+            return rebuilt;
+        }
+        return 0;
+    }
+}

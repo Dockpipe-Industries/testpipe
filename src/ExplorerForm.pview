@@ -1,0 +1,43 @@
+use Kit from "PipeKit.Controls/Forms/Controls.pview";
+
+view TestExplorer(model: ExplorerForm) theme(light: Kit.DesktopLight, dark: Kit.DesktopDark) {
+    Column(id: "explorer") {
+        Row(id: "commands") {
+            Kit.Feedback(id: "project", message: bind model.Project);
+            Kit.AlternateAction(id: "discover", caption: "Discover", invoke: model.Discover);
+            Kit.AlternateAction(id: "newCampaign", caption: "New campaign", invoke: model.NewCampaign);
+            Kit.Action(id: "runSelected", caption: "Run selected", invoke: model.RunSelected);
+        }
+        Row(id: "campaigns") {
+            Kit.AlternateAction(id: "campaign", caption: "All tests", invoke: model.Campaign);
+            Kit.AlternateAction(id: "remaining", caption: "Run remaining", invoke: model.Remaining);
+            Kit.AlternateAction(id: "retry", caption: "Retry failed", invoke: model.Retry);
+            Kit.AlternateAction(id: "cancel", caption: "Cancel", invoke: model.Cancel);
+            Kit.AlternateAction(id: "pause", caption: "Pause", invoke: model.Pause);
+        }
+        Row(id: "filters") {
+            Kit.Field(id: "query", caption: "Filter tests, suites or files", text: bind model.Query, edit: model.Search, feedback: "project");
+            Kit.AlternateAction(id: "all", caption: "All", invoke: model.All);
+            Kit.AlternateAction(id: "passed", caption: "Passed", invoke: model.Passed);
+            Kit.AlternateAction(id: "issues", caption: "Issues", invoke: model.Issues);
+            Kit.AlternateAction(id: "pending", caption: "Pending", invoke: model.Pending);
+            Kit.AlternateAction(id: "skipped", caption: "Skipped", invoke: model.Skipped);
+        }
+        Row(id: "history") {
+            Kit.AlternateAction(id: "output", caption: "Output", invoke: model.Output);
+            Kit.AlternateAction(id: "changes", caption: "Changes", invoke: model.Changes);
+            Kit.Feedback(id: "evidence", message: bind model.Evidence);
+        }
+        Row(id: "confirmation") {
+            Kit.AlternateAction(id: "back", caption: "Back", invoke: model.Back);
+            Kit.Action(id: "approve", caption: "Run locally", invoke: model.Approve);
+            Kit.Field(id: "name", caption: "Enter a campaign name", text: bind model.Name, edit: model.Rename, feedback: "summary");
+        }
+        Row(id: "navigation") {
+            Kit.AlternateAction(id: "selectAll", caption: "Select all", invoke: model.SelectAll);
+            Kit.AlternateAction(id: "earlier", caption: "<", invoke: model.Earlier);
+            Kit.AlternateAction(id: "later", caption: ">", invoke: model.Later);
+            Kit.Feedback(id: "summary", message: bind model.Summary);
+        }
+    }
+}

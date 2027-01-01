@@ -1,0 +1,130 @@
+/// <summary>State and deliberate interactions for a native qualification report.</summary>
+public Class Report {
+    public string Project = "";
+    public string Content = "";
+    public string Evidence = "";
+    public string Summary = "";
+    public string Query = "";
+    public string Filter = "";
+    public string Intent = "";
+    public int Sequence = 0;
+    public int Selected = -1;
+    public bool ListMode = false;
+    public bool InspectOnly = false;
+    public bool Entries = false;
+    public bool Details = false;
+    public bool Confirm = false;
+    public bool Busy = false;
+
+    public void Show(string name, string content, string summary) {
+        Project = name;
+        Content = content;
+        Summary = summary;
+    }
+
+    public void Select(int index, string evidence) {
+        Selected = index;
+        Evidence = evidence;
+    }
+
+    public void Search(string query) {
+        Query = query;
+    }
+
+    public void All() {
+        Filter = "";
+    }
+
+    public void Passed() {
+        Filter = "passed";
+    }
+
+    public void Failed() {
+        Filter = "failed";
+    }
+
+    public void Blocked() {
+        Filter = "blocked";
+    }
+
+    public void Timeout() {
+        Filter = "timeout";
+    }
+
+    public void Skipped() {
+        Filter = "skipped";
+    }
+
+    public void Grid() {
+        ListMode = false;
+    }
+
+    public void List() {
+        ListMode = true;
+    }
+
+    public void ToggleEntries() {
+        Entries = !Entries;
+        Details = false;
+    }
+
+    public void ToggleProject() {
+        Details = !Details;
+        Entries = false;
+    }
+
+    public void Inspect() {
+        InspectOnly = true;
+        Entries = false;
+    }
+
+    public void Run() {
+        InspectOnly = false;
+        Entries = false;
+    }
+
+    public void Launch() {
+        if (Busy)
+            return;
+        Entries = false;
+        Details = false;
+        if (InspectOnly) {
+            Busy = true;
+            Intent = "inspect";
+            Sequence = Sequence + 1;
+        } else {
+            Confirm = true;
+        }
+    }
+
+    public void Cancel() {
+        Confirm = false;
+        Entries = false;
+        Details = false;
+    }
+
+    public void Accept() {
+        if (Details && !Confirm && !Busy) {
+            Details = false;
+            Busy = true;
+            Intent = "inspect";
+            Sequence = Sequence + 1;
+            return;
+        }
+        if (!Confirm || Busy)
+            return;
+        Confirm = false;
+        Busy = true;
+        Intent = "run-default";
+        Sequence = Sequence + 1;
+    }
+
+    public void Complete() {
+        Busy = false;
+    }
+
+    public void Copy() {
+        Intent = "copy";
+        Sequence = Sequence + 1;
+    }
+}

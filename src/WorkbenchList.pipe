@@ -1,0 +1,74 @@
+module TestPipe.Application;
+
+extern C {
+    include "Scene.h";
+    opaque Scene;
+    void UiLabel(Ptr<Scene> ui, cint x, cint y, cint width, cint size, cint face, cint ink, cint value);
+    void UiButton(Ptr<Scene> ui, cint id, cint x, cint y, cint width, cint style, cint label, cint active);
+    void UiTree(Ptr<Scene> ui, cint id, cint x, cint y, cint width, cint label, cint detail, cint branch, cint active, cint tone);
+    cint UiScroll(Ptr<Scene> ui, cint x, cint y, cint width, cint height, cint count, cint pitch);
+}
+
+public Class WorkbenchList {
+    /// <summary>Render only visible suite headers and cases. Keep multi-selection separate from inspection.</summary>
+    public static cint Draw(Ptr<Scene> ui, JsonDocument values, cint model, cint sourceDocument, cint width, cint height) {
+        cint rows = values.Field(model, "rows");
+        cint count = values.Size(rows);
+        cint current = values.Field(model, "current");
+        cint selected = values.Field(model, "selected");
+        cint latest = values.Field(model, "latest");
+        cint closed = values.Field(model, "collapsed");
+        cint x = 33;
+        cint y = 222;
+        cint space = height + -238;
+        // The campaign picker owns the shared scroll offset while it is open.
+        cint modal = values.IntegerField(model, "modal");
+        cint index = 0;
+        if (modal != 4)
+            index = UiScroll(ui, x, y, width, space, count, 36);
+        if (count == 0) {
+            cint empty = values.Literal("No matching tests");
+            UiLabel(ui, 48, y + 6, width + -32, 15, 1, 1, empty);
+            cint hint = values.Literal("Clear the filter or discover configured suites.");
+            UiLabel(ui, 48, y + 35, width + -32, 13, 0, 4, hint);
+        }
+        while (index < count && y + 34 <= height + -16) {
+            cint row = values.ItemOrMissing(rows, index);
+            cint suite = values.Field(row, "group");
+            if (suite != 0) {
+                cint branch = 2;
+                cint hidden = values.Find(closed, suite);
+                if (hidden >= 0)
+                    branch = 1;
+                UiTree(ui, index + 4000, x, y, width, suite, 0, branch, 0, 0);
+            } else {
+                cint id = values.Field(row, "id");
+                cint state = values.Get(latest, id);
+                cint tone = 16742783;
+                if (state == 0) {
+                    state = values.Literal("pending");
+                    tone = 9806262;
+                }
+                cint passed = values.Matches(state, "passed");
+                cint skipped = values.Matches(state, "skipped");
+                if (passed == 1)
+                    tone = 5691831;
+                if (skipped == 1)
+                    tone = 7646463;
+                cint active = values.Equal(id, current);
+                cint marked = values.Find(selected, id);
+                cint symbol = values.Literal("+");
+                cint checked = 0;
+                if (marked >= 0) {
+                    symbol = values.Literal("×");
+                    checked = 1;
+                }
+                UiButton(ui, index + 30000, x, y, 32, 4, symbol, checked);
+                UiTree(ui, index + 20000, x + 38, y, width + -38, id, state, 0, active, tone);
+            }
+            y = y + 36;
+            index = index + 1;
+        }
+        return 0;
+    }
+}

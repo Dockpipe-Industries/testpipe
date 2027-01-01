@@ -1,0 +1,90 @@
+module TestPipe.Application;
+
+extern C {
+    include "Document.h";
+    opaque Document;
+    cint AppValidArguments(Ptr<Document> data, cint arguments);
+}
+
+public Class Register {
+    /// <summary>Separate public discovery metadata from the executable invocation.</summary>
+    public static cint Add(Ptr<Document> data, JsonDocument values, cint scope, cint batch, cint start, cint direct) {
+        cint entries = values.IntegerField(scope, "entries");
+        cint display = values.IntegerField(scope, "display");
+        cint total = values.Count(batch);
+        cint index = start;
+        while (index < total && index < start + 256) {
+            cint spec = values.Item(batch, index);
+            cint name = values.Field(spec, "name");
+            cint location = values.Field(spec, "location");
+            if (direct == 1) {
+                name = values.Field(spec, "id");
+                location = 0;
+                cint command = values.Literal("command");
+                values.SetField(spec, "kind", command);
+            }
+            cint adapter = values.Field(spec, "kind");
+            cint browser = values.Matches(adapter, "playwright");
+            cint argv = values.Field(spec, "argv");
+            if (direct == 0 && browser == 1) {
+                // Expand only this bounded registration batch. Keep runner
+                // arguments separate from the public project-qualified name.
+                cint file = values.Field(spec, "sourceFile");
+                cint project = values.Field(spec, "browser");
+                values.Push(argv, "test");
+                values.Push(argv, "--workers=1");
+                values.Push(argv, "--no-deps");
+                values.Push(argv, "--reporter=json");
+                values.Push(argv, "--grep");
+                cint position = values.Count(argv);
+                values.SetInteger(spec, "patternSlot", position);
+                values.Append(argv, name);
+                values.Append(argv, file);
+                cint projectSize = values.ByteLength(project);
+                if (projectSize > 0) {
+                    name = values.Join(project, "/", name);
+                    cint flag = values.Join(0, "--project=", project);
+                    values.Append(argv, flag);
+                }
+            }
+            cint count = values.Count(display);
+            cint length = values.ByteLength(name);
+            cint valid = AppValidArguments(data, argv);
+            cint deadline = values.Field(spec, "seconds");
+            cint seconds = values.Integer(deadline);
+            if (count >= 4096 || length < 1 || length > 4096 || valid != 1 || seconds < 1 || seconds > 300)
+                return 24;
+            cint suite = values.Field(spec, "id");
+            cint id = name;
+            if (direct == 0)
+                id = values.Join(suite, "/", name);
+            cint source = location;
+            if (source == 0)
+                source = values.Literal("");
+            cint size = values.ByteLength(id);
+            cint existing = values.Get(entries, id);
+            if (size < 1 || existing != 0)
+                return 25;
+            cint entry = values.Object();
+            values.SetField(entry, "id", id);
+            values.SetField(entry, "adapter", adapter);
+            values.SetField(entry, "suite", suite);
+            values.SetField(entry, "seconds", deadline);
+            values.SetField(entry, "source", source);
+            values.Replace(display, -1, entry);
+            values.SetField(entry, "argv", argv);
+            values.SetField(entry, "name", name);
+            if (browser == 1 && direct == 0) {
+                cint line = values.Field(spec, "sourceLine");
+                values.SetField(entry, "sourceLine", line);
+            }
+            if (direct == 0) {
+                cint slot = values.IntegerField(spec, "patternSlot");
+                values.SetInteger(entry, "patternSlot", slot);
+            }
+            values.Assign(entries, id, entry);
+            index = index + 1;
+        }
+        return 0;
+    }
+}

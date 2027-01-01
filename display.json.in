@@ -1,0 +1,18 @@
+{
+    "display_abi": 1,
+    "qt_version": "@Qt6_VERSION@",
+    "build_abi": "@PIPEVIEW_BUILD_ABI@",
+    "compiler_id": "@CMAKE_CXX_COMPILER_ID@",
+    "compiler_version": "@CMAKE_CXX_COMPILER_VERSION@",
+    "widget_contract": 1,
+    "applications": [
+        {"id":"testpipe.native","title":"TestPipe","package":"testpipe"}
+    ],
+    "widgets": [
+        {"id":"testpipe.results","title":"Recent test results","description":"Open Test Explorer or review the latest five local test attempts."},
+        {"id":"testpipe.campaigns","title":"Test campaigns","description":"See saved campaigns and open Test Explorer to resume them."}
+    ],
+    "file_actions": [
+        {"id":"testpipe.explorer","title":"Open in Test Explorer","patterns":["*.json","*.pipe","*.go","*.py","*.cpp","*.cc","*.cxx","*.js","*.ts","CMakeLists.txt","go.mod","pytest.ini","pyproject.toml"],"directories":true}
+    ]
+}

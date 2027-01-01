@@ -1,0 +1,86 @@
+module TestPipe.Application;
+
+extern C {
+    include "Document.h";
+    opaque Document;
+    cint AppCall(Ptr<Document> data, CString handler, cint first, cint second, cint third);
+    cint AppUnchanged(Ptr<Document> data);
+    cint AppOpen(Ptr<Document> data, CString suffix, CString filename, cint write);
+    cint AppSave(Ptr<Document> data, cint state);
+}
+
+public Class Explorer {
+    /// <summary>Route a single explicit explorer request and persist only validated state transitions.</summary>
+    public static cint Dispatch(Ptr<Document> data, JsonDocument values, cint scope, cint session, cint project, cint request) {
+        cint action = values.Field(request, "action");
+        cint name = values.Field(request, "campaign");
+        if (name == 0)
+            name = values.Literal("");
+        cint length = values.ByteLength(name);
+        cint line = values.Contains(name, "\n");
+        cint carriage = values.Contains(name, "\r");
+        if (length < 0 || length > 100 || line != 0 || carriage != 0)
+            return 2;
+        cint unchanged = AppUnchanged(data);
+        if (unchanged != 1)
+            return 10;
+        cint create = values.Matches(action, "create");
+        cint discover = values.Matches(action, "discover");
+        cint view = values.Matches(action, "view");
+        values.SetInteger(scope, "session", session);
+        cint catalog = values.Field(session, "catalog");
+        if (catalog == 0 || discover != 0) {
+            cint built = AppCall(data, "catalog", project, discover, 0);
+            if (built != 0)
+                return built;
+        }
+        cint write = 1;
+        if (view + discover > 0)
+            write = 0;
+        cint state = AppOpen(data, ".explorer", "history.json", write);
+        if (state == 0)
+            return 3;
+        cint title = values.Field(project, "project");
+        cint prior = values.Field(state, "project");
+        if (prior == 0) {
+            cint existing = values.Values(state);
+            cint size = values.Count(existing);
+            if (size != 0)
+                return 4;
+            cint schema = values.Field(project, "schema");
+            cint empty = values.Array();
+            cint map = values.Object();
+            values.SetField(state, "schema", schema);
+            values.SetField(state, "project", title);
+            values.SetField(state, "campaigns", map);
+            values.SetField(state, "history", empty);
+        } else {
+            cint same = values.Equal(prior, title);
+            if (same == 0)
+                return 4;
+        }
+        cint expected = values.Field(state, "schema");
+        cint number = values.Integer(expected);
+        cint history = values.Field(state, "history");
+        cint rows = values.Count(history);
+        if (number != 1 || rows < 0 || rows > 1024)
+            return 4;
+        cint groups = values.Field(state, "campaigns");
+        cint valid = values.IsObject(groups);
+        if (valid != 1)
+            return 4;
+        cint group = values.Get(groups, name);
+        if (length > 0 && group == 0 && create == 0)
+            return 5;
+        if (write != 0) {
+            cint status = AppCall(data, "campaign", project, request, state);
+            if (status != 0)
+                return status;
+            cint saved = AppSave(data, state);
+            if (saved != 1)
+                return 6;
+        }
+        cint published = AppCall(data, "snapshot", project, name, state);
+        return published;
+    }
+}

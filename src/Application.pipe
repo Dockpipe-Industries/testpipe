@@ -1,0 +1,177 @@
+module TestPipe.Application;
+
+extern C {
+    include "Document.h";
+    opaque Document;
+    cint AppCall(Ptr<Document> data, CString handler, cint first, cint second, cint third);
+    cint AppRead(Ptr<Document> data, cint path);
+    cint AppValidArguments(Ptr<Document> data, cint argv);
+    cint AppProcess(Ptr<Document> data, cint argv, cint seconds, cint completion);
+    void AppRoute(Ptr<Document> data, cint page, CString endpoint, CString action, cint streaming);
+    void AppPublish(Ptr<Document> data, cint value);
+    cint AppVisit(Ptr<Document> data, cint array, cint positions);
+}
+
+public Class Application {
+    /// <summary>Validate the project and requested action before granting a single bounded invocation.</summary>
+    public static cint Execute(Ptr<Document> data, JsonDocument values, cint config, cint action, cint argument) {
+        cint inspect = values.Matches(action, "inspect");
+        cint recent = values.Matches(action, "recent");
+        cint campaigns = values.Matches(action, "campaigns");
+        cint run = values.Matches(action, "run");
+        cint defaultRun = values.Matches(action, "run-default");
+        cint session = values.Matches(action, "explore");
+        cint serve = values.Matches(action, "serve");
+        cint interactive = values.Matches(action, "serve-local");
+        cint browser = values.Matches(action, "serve-explorer");
+        cint offline = values.Matches(action, "export");
+        if (session + browser == 1) {
+            if (session == 1)
+                return 90;
+            AppRoute(data, 2, "/explore", "explore", 1);
+            return 0;
+        }
+        if (serve + interactive + offline == 1)
+            inspect = 1;
+        if (inspect + run + defaultRun + recent + campaigns != 1)
+            return 2;
+        cint version = values.Field(config, "schema");
+        cint schema = values.Integer(version);
+        cint project = values.Field(config, "project");
+        cint length = values.ByteLength(project);
+        if (schema != 1 || length < 1)
+            return 3;
+        cint selected = argument;
+        cint supplied = values.ByteLength(selected);
+        if (run == 1 && supplied < 1 || run == 0 && supplied != 0)
+            return 2;
+        if (recent + campaigns == 1) {
+            cint widget = AppCall(data, "widgets", config, campaigns, 0);
+            return widget;
+        }
+        if (defaultRun != 0)
+            selected = values.Field(config, "defaultTest");
+        cint result = values.Object();
+        values.SetField(result, "schema", version);
+        values.SetField(result, "project", project);
+        cint context = values.Object();
+        cint rows = values.Array();
+        cint positions = values.Object();
+        cint path = values.Field(config, "report");
+        if (path != 0) {
+            cint report = AppRead(data, path);
+            cint reportVersion = values.Field(report, "schema");
+            cint reportSchema = values.Integer(reportVersion);
+            cint name = values.Field(report, "project");
+            cint matches = values.Equal(project, name);
+            if (matches != 1 || reportSchema != 1)
+                return 4;
+            rows = values.Field(report, "results");
+            cint valid = AppVisit(data, rows, positions);
+            if (valid != 0)
+                return 5;
+            cint metadata = values.Field(report, "context");
+            if (metadata != 0) {
+                cint object = values.IsObject(metadata);
+                if (object != 1)
+                    return 4;
+                cint fields = values.Values(metadata);
+                cint total = values.Count(fields);
+                cint field = 0;
+                while (field < total) {
+                    cint value = values.Item(fields, field);
+                    // A zero-length slice checks the string type without rejecting embedded NUL.
+                    cint probe = values.Slice(value, 0, 0);
+                    if (probe == 0)
+                        return 4;
+                    field = field + 1;
+                }
+                context = metadata;
+            }
+        }
+        values.SetField(result, "context", context);
+        cint tests = values.Field(config, "tests");
+        cint count = 0;
+        if (tests != 0)
+            count = values.Count(tests);
+        if (count < 0 || count > 2048)
+            return 6;
+        cint options = values.Array();
+        cint configured = values.Object();
+        cint index = 0;
+        cint command = 0;
+        cint timeout = 0;
+        while (index < count) {
+            cint entry = values.Item(tests, index);
+            cint id = values.Field(entry, "id");
+            cint size = values.ByteLength(id);
+            cint existing = values.Get(configured, id);
+            cint args = values.Field(entry, "argv");
+            cint validArgs = AppValidArguments(data, args);
+            cint deadline = values.Field(entry, "seconds");
+            cint seconds = values.Integer(deadline);
+            if (size < 1 || size > 4096 || existing != 0 || validArgs != 1 || seconds < 1 || seconds > 300)
+                return 7;
+            values.Assign(configured, id, id);
+            if (interactive == 1)
+                values.Replace(options, -1, id);
+            cint chosen = values.Equal(selected, id);
+            if (chosen == 1) {
+                command = args;
+                timeout = seconds;
+            }
+            index = index + 1;
+        }
+        cint exitStatus = 0;
+        if (inspect == 0) {
+            if (command == 0)
+                return 8;
+            cint completion = values.Object();
+            cint state = AppProcess(data, command, timeout, completion);
+            if (state < 0)
+                return 9;
+            cint outcome = values.Literal("passed");
+            if (state != 0) {
+                exitStatus = 1;
+                outcome = values.Literal("failed");
+                if (state == 2)
+                    outcome = values.Literal("timeout");
+            }
+            cint record = values.Object();
+            cint target = values.Literal("local");
+            cint detail = values.Field(completion, "message");
+            cint log = values.Field(completion, "output");
+            cint evidence = values.Array();
+            cint attachment = values.Object();
+            cint label = values.Literal("Combined output");
+            values.SetField(attachment, "label", label);
+            values.SetField(attachment, "text", log);
+            values.Replace(evidence, -1, attachment);
+            values.SetField(record, "target", target);
+            values.SetField(record, "test", selected);
+            values.SetField(record, "outcome", outcome);
+            values.SetField(record, "detail", detail);
+            values.SetField(record, "evidence", evidence);
+            cint targetSize = values.ByteLength(target);
+            cint lengthText = values.FormatInteger(targetSize);
+            cint prefix = values.Join(lengthText, ":", target);
+            cint key = values.Join(prefix, "/", selected);
+            cint stored = values.Get(positions, key);
+            cint position = values.Integer(stored);
+            values.Replace(rows, position, record);
+        }
+        values.SetField(result, "results", rows);
+        if (serve + interactive + offline == 1) {
+            values.SetField(result, "tests", options);
+            if (interactive == 1) {
+                AppRoute(data, 1, "/run", "run", 0);
+            } else if (serve == 1) {
+                AppRoute(data, 1, "", "", 0);
+            } else {
+                AppRoute(data, 1, "", "", -1);
+            }
+        }
+        AppPublish(data, result);
+        return exitStatus;
+    }
+}

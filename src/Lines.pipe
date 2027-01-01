@@ -1,0 +1,33 @@
+module TestPipe.Application;
+
+extern C {
+    include "Document.h";
+    opaque Document;
+}
+
+public Class Lines {
+    /// <summary>Read nonempty runner records, accepting LF, CRLF and an unterminated last line.</summary>
+    public static cint Collect(Ptr<Document> data, JsonDocument values, cint scope, cint output, cint unused, cint reserved) {
+        cint lines = values.Array();
+        cint size = values.ByteLength(output);
+        cint start = 0;
+        while (start < size) {
+            cint end = values.FindAny(output, start, "\n");
+            if (end < 0)
+                end = size;
+            cint next = end + 1;
+            if (end > start) {
+                cint last = end + -1;
+                cint byte = values.ByteAt(output, last);
+                if (byte == 13)
+                    end = last;
+            }
+            if (end > start) {
+                cint line = values.Slice(output, start, end);
+                values.Append(lines, line);
+            }
+            start = next;
+        }
+        return lines;
+    }
+}
