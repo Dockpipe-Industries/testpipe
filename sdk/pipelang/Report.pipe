@@ -182,6 +182,8 @@ public Class Report {
             text = values.Join(comparison, "\nactual: ", actual);
         }
         cint textSize = values.ByteLength(text);
+        if (textSize > 65536)
+            return 4;
         cint evidenceTotal = used + firstSize + textSize;
         if (evidenceTotal > limit)
             return 4;

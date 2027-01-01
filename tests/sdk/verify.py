@@ -59,8 +59,10 @@ def rust():
 
 
 def go():
-    os.environ.update(CGO_ENABLED="1", CGO_CFLAGS=f'-I{(prefix / "include").as_posix()}',
-                      CGO_LDFLAGS=f'-L{library.parent.as_posix()} -ltestpipe_sdk', GOWORK="off")
+    include = (prefix / "include").as_posix()
+    directory = library.parent.as_posix()
+    os.environ.update(CGO_ENABLED="1", CGO_CFLAGS=f'"-I{include}"',
+                      CGO_LDFLAGS=f'"-L{directory}" -ltestpipe_sdk', GOWORK="off")
     run("go", "test", "-tags", "testpipe_sdk", "./native", cwd=sdk / "go")
     run("go", "run", "-tags", "testpipe_sdk", "./native/example", cwd=sdk / "go", example=True)
 

@@ -62,6 +62,14 @@ rows = json.loads(snapshot)["results"]
 assert [row["outcome"] for row in rows] == ["failed", "passed"]
 assert len(rows[1]["evidence"]) == 256
 
+with Report("assertion evidence") as report:
+    report.result("cpu", "boundary", "passed")
+    rejects(4, report.assert_equal, "oversized", "x" * 32759, "y" * 32759)
+    report.assert_equal("exact", "x" * 32759, "x" * 32758)
+    row = json.loads(report.finish())["results"][0]
+    assert len(row["evidence"]) == 1
+    assert len(row["evidence"][0]["text"].encode("utf-8")) == 65536
+
 with Report("capacity") as report:
     for index in range(4096):
         report.result("target", str(index), "unknown")

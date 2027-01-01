@@ -6,6 +6,7 @@
   "engines": {
     "node": ">=22"
   },
+  "types": "./dist/index.d.ts",
   "exports": {
     "types": "./dist/index.d.ts",
     "import": "./dist/index.js"
