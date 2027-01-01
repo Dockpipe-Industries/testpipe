@@ -171,7 +171,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: Dockpipe-Industries/dockpipe
-          ref: 9f03b6771a0e826ff45fea518fb3a3e5cc172011
+          ref: cc559c9913969eb16d1968458d02a490d1dddcf6
           path: .ci/host
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
