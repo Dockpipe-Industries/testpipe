@@ -7,7 +7,7 @@ on:
   merge_group:
     types: [checks_requested]
   pull_request:
-    branches: [dev, staging, master]
+    branches: [codex/pipelang-testpipe, dev, staging, master]
     types: [opened, synchronize, reopened, edited]
 permissions:
   contents: read
@@ -20,7 +20,7 @@ jobs:
     with:
       # The shared classifier treats go.mod as NMODL (.mod). The policy
       # job below restricts this exception to the parsed Go SDK manifest.
-      allowed-languages: Python, JavaScript, PipeLang, PipeView, Go, NMODL
+      allowed-languages: "Python, JavaScript, PipeLang, PipeView, Go, NMODL, CMake, C, C#, Java, Kotlin, Lua, PHP, R, Ruby, Rust, Shell, Swift, TypeScript"
   files:
     uses: Dockpipe-Industries/.github/.github/workflows/repository-files.yml@1d0da93c31f2e83bb373507a3f73e698a48fb607
     with:
@@ -57,7 +57,8 @@ jobs:
           persist-credentials: false
       - name: Enforce the PipeLang project boundary
         run: |
-          if git ls-files | grep -Ei '([.](c|cc|cpp|cxx|h|hh|hpp|hxx|cmake|sh|ps1)|CMakeLists.txt)$'; then
+          test "$(cat sdk/swift/CTestPipe/shim.h)" = '#include <testpipe.h>'
+          if git ls-files | grep -Ev '^(sdk/swift/CTestPipe/shim[.]h|(sdk/tools|tests/sdk)/CMakeLists[.]txt|sdk/shell/(testpipe|example)[.]sh)$' | grep -Ei '([.](c|cc|cpp|cxx|h|hh|hpp|hxx|cmake|sh|ps1)|CMakeLists.txt)$'; then
             echo "Native runtime and build drivers belong in the SDK"
             exit 1
           fi

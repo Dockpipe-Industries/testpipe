@@ -1,0 +1,202 @@
+module TestPipe.Sdk;
+
+extern C {
+    include "string";
+}
+
+/// <summary>Build a schema 1 report in one caller-owned document arena.</summary>
+public Class Report {
+    /// <summary>Apply one operation. Publish the completed report in state.report on finish.</summary>
+    public static cint Apply(JsonDocument values, cint state, cint request) {
+        cint operation = values.Field(request, "op");
+        cint create = values.Matches(operation, "create");
+        cint draft = values.IntegerField(state, "draft");
+        cint finished = values.IntegerField(state, "finished");
+        if (finished != 0 || create == 1 && draft != 0 || create == 0 && draft == 0)
+            return 2;
+
+        // JsonDocument copies assigned values. Keep mutable collections by handle
+        // until their last update so adding a row never copies earlier rows.
+        cint results = values.IntegerField(state, "results");
+        cint current = values.IntegerField(state, "current");
+        cint evidence = values.IntegerField(state, "evidence");
+        cint context = values.IntegerField(state, "context");
+        cint finish = values.Matches(operation, "finish");
+        if (finish == 1) {
+            if (current != 0) {
+                values.SetField(current, "evidence", evidence);
+                values.Append(results, current);
+            }
+            values.SetField(draft, "context", context);
+            values.SetField(draft, "results", results);
+            values.SetField(state, "report", draft);
+            values.SetInteger(state, "finished", 1);
+            return 0;
+        }
+
+        cint first = values.Field(request, "a");
+        cint firstSize = values.ByteLength(first);
+        if (firstSize < 1)
+            return 1;
+        if (firstSize > 4096)
+            return 4;
+        if (create == 1) {
+            draft = values.Object();
+            results = values.Array();
+            context = values.Object();
+            cint pairs = values.Object();
+            values.SetInteger(draft, "schema", 1);
+            values.SetField(draft, "project", first);
+            values.SetInteger(state, "draft", draft);
+            values.SetInteger(state, "results", results);
+            values.SetInteger(state, "context", context);
+            values.SetInteger(state, "pairs", pairs);
+            values.SetInteger(state, "bytes", firstSize);
+            return 0;
+        }
+
+        // Bound both payload and collection sizes. Even six-byte JSON escapes
+        // leave room for all structural fields within TestPipe's 32 MiB limit.
+        cint used = values.IntegerField(state, "bytes");
+        cint limit = 4194304;
+        cint second = values.Field(request, "b");
+        cint secondSize = values.ByteLength(second);
+        if (secondSize < 0)
+            return 1;
+        if (secondSize > 65536)
+            return 4;
+
+        cint metadata = values.Matches(operation, "context");
+        cint campaign = values.Matches(operation, "campaign");
+        if (metadata + campaign == 1) {
+            cint entries = values.Size(context);
+            cint total = used + firstSize + secondSize;
+            if (campaign == 1) {
+                if (secondSize == 0)
+                    return 1;
+                if (secondSize > 4096)
+                    return 4;
+                cint name = values.Field(context, "campaign");
+                cint revision = values.Field(context, "revision");
+                if (name != 0 || revision != 0)
+                    return 3;
+                total = total + 16;
+                if (entries > 254 || total > limit)
+                    return 4;
+                values.SetField(context, "campaign", first);
+                values.SetField(context, "revision", second);
+            } else {
+                cint previous = values.Get(context, first);
+                if (previous != 0)
+                    return 3;
+                if (entries >= 256 || total > limit)
+                    return 4;
+                values.Assign(context, first, second);
+            }
+            values.SetInteger(state, "bytes", total);
+            return 0;
+        }
+
+        cint result = values.Matches(operation, "result");
+        if (result == 1) {
+            cint outcome = values.Field(request, "c");
+            cint detail = values.Field(request, "d");
+            cint detailSize = values.ByteLength(detail);
+            cint passed = values.Matches(outcome, "passed");
+            cint failed = values.Matches(outcome, "failed");
+            cint skipped = values.Matches(outcome, "skipped");
+            cint blocked = values.Matches(outcome, "blocked");
+            cint timeout = values.Matches(outcome, "timeout");
+            cint unknown = values.Matches(outcome, "unknown");
+            if (passed + failed + skipped + blocked + timeout + unknown != 1)
+                return 1;
+            if (secondSize == 0 || detailSize < 0)
+                return 1;
+            if (secondSize > 4096 || detailSize > 65536)
+                return 4;
+
+            // Use the reader's length prefix so slashes in either name are safe.
+            cint index = values.IntegerField(state, "pairs");
+            cint length = values.FormatInteger(firstSize);
+            cint prefix = values.Join(length, ":", first);
+            cint key = values.Join(prefix, "/", second);
+            cint duplicate = values.Get(index, key);
+            if (duplicate != 0)
+                return 3;
+            cint count = values.Size(index);
+            cint outcomeSize = values.ByteLength(outcome);
+            cint rowTotal = used + firstSize + secondSize + outcomeSize + detailSize;
+            if (count >= 4096 || rowTotal > limit)
+                return 4;
+
+            if (current != 0) {
+                values.SetField(current, "evidence", evidence);
+                values.Append(results, current);
+            }
+            cint row = values.Object();
+            cint attachments = values.Array();
+            values.SetField(row, "target", first);
+            values.SetField(row, "test", second);
+            values.SetField(row, "outcome", outcome);
+            values.SetField(row, "detail", detail);
+            values.Assign(index, key, outcome);
+            values.SetInteger(state, "current", row);
+            values.SetInteger(state, "evidence", attachments);
+            values.SetInteger(state, "bytes", rowTotal);
+            return 0;
+        }
+
+        cint attach = values.Matches(operation, "evidence");
+        cint assertEqual = values.Matches(operation, "assertEqual");
+        cint assertTrue = values.Matches(operation, "assertTrue");
+        if (attach + assertEqual + assertTrue != 1)
+            return 1;
+        if (current == 0)
+            return 2;
+        cint evidenceCount = values.Count(evidence);
+        cint allEvidence = values.IntegerField(state, "allEvidence");
+        if (evidenceCount >= 256 || allEvidence >= 16384)
+            return 4;
+
+        cint text = second;
+        cint success = 1;
+        if (assertEqual + assertTrue == 1) {
+            cint expected = second;
+            cint actual = values.Field(request, "c");
+            if (assertTrue == 1) {
+                cint positive = values.Matches(second, "true");
+                cint negative = values.Matches(second, "false");
+                if (positive + negative != 1)
+                    return 1;
+                expected = values.Literal("true");
+                actual = second;
+            }
+            cint actualSize = values.ByteLength(actual);
+            if (actualSize < 0)
+                return 1;
+            if (actualSize > 65536)
+                return 4;
+            success = values.Equal(expected, actual);
+            cint heading = values.Literal("expected: ");
+            cint comparison = values.Join(heading, "", expected);
+            text = values.Join(comparison, "\nactual: ", actual);
+        }
+        cint textSize = values.ByteLength(text);
+        if (textSize > 65536)
+            return 4;
+        cint evidenceTotal = used + firstSize + textSize;
+        if (evidenceTotal > limit)
+            return 4;
+        cint attachment = values.Object();
+        values.SetField(attachment, "label", first);
+        values.SetField(attachment, "text", text);
+        values.Append(evidence, attachment);
+        if (success == 0) {
+            cint failure = values.Literal("failed");
+            values.SetField(current, "outcome", failure);
+        }
+        values.SetInteger(state, "allEvidence", allEvidence + 1);
+        values.SetInteger(state, "bytes", evidenceTotal);
+        return 0;
+    }
+}

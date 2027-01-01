@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "project": "Thermal Ω",
+  "context": {"os": "local", "campaign": "Smoke", "revision": "rev-1"},
+  "results": [
+    {
+      "target": "cpu", "test": "freeze", "outcome": "passed", "detail": "",
+      "evidence": [
+        {"label": "log", "text": "0 °C"},
+        {"label": "cold", "text": "expected: true\nactual: true"}
+      ]
+    },
+    {
+      "target": "cpu", "test": "boil", "outcome": "failed", "detail": "",
+      "evidence": [{"label": "degrees", "text": "expected: 100\nactual: 99"}]
+    }
+  ]
+}

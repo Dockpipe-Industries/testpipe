@@ -1,0 +1,38 @@
+module TestPipe.Examples;
+
+extern C {
+    include "testpipe.h";
+    opaque tp_report;
+    cint tp_v1_context(Ptr<tp_report> report, CString key, CString value);
+    cint tp_v1_campaign(Ptr<tp_report> report, CString name, CString revision);
+    cint tp_v1_result(Ptr<tp_report> report, CString target, CString test, CString outcome, CString detail);
+    cint tp_v1_evidence(Ptr<tp_report> report, CString label, CString text);
+    cint tp_v1_assert_true(Ptr<tp_report> report, CString label, cint value);
+    cint tp_v1_assert_equal(Ptr<tp_report> report, CString label, CString expected, CString actual);
+}
+
+public Class Thermal {
+    /// <summary>Record the results of two measurements in the caller's report.</summary>
+    public static cint Run(Ptr<tp_report> report) {
+        cint status = tp_v1_context(report, "os", "local");
+        if (status != 0)
+            return status;
+        status = tp_v1_campaign(report, "Smoke", "rev-1");
+        if (status != 0)
+            return status;
+        status = tp_v1_result(report, "cpu", "freeze", "passed", "");
+        if (status != 0)
+            return status;
+        status = tp_v1_evidence(report, "log", "0 °C");
+        if (status != 0)
+            return status;
+        status = tp_v1_assert_true(report, "cold", 1);
+        if (status != 0)
+            return status;
+        status = tp_v1_result(report, "cpu", "boil", "passed", "");
+        if (status != 0)
+            return status;
+        status = tp_v1_assert_equal(report, "degrees", "100", "99");
+        return status;
+    }
+}

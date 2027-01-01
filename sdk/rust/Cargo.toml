@@ -1,0 +1,9 @@
+[package]
+name = "testpipe"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.70"
+license = "Apache-2.0"
+description = "Safe bindings to the TestPipe SDK v1"
+links = "testpipe_sdk"
+publish = false
