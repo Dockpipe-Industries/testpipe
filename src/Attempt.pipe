@@ -19,8 +19,22 @@ public Class Attempt {
         cint adapter = values.Field(entry, "adapter");
         cint slot = values.IntegerField(entry, "patternSlot");
         if (slot > 0) {
-            cint test = values.Field(entry, "name");
-            cint pattern = AppCall(data, "pattern", test, 1, 0);
+            cint browser = values.Matches(adapter, "playwright");
+            cint test = values.Item(argv, slot);
+            cint anchored = 1;
+            if (browser == 1)
+                anchored = 0;
+            cint pattern = AppCall(data, "pattern", test, anchored, 0);
+            if (browser == 1) {
+                cint source = values.Item(argv, slot + 1);
+                cint escaped = AppCall(data, "pattern", source, 0, 0);
+                if (pattern == 0 || escaped == 0)
+                    return 18;
+                cint line = values.Field(entry, "sourceLine");
+                cint path = values.Join(escaped, ":", line);
+                values.Replace(argv, slot + 1, path);
+                pattern = values.Join(pattern, "(?: @.*)?$", 0);
+            }
             if (pattern == 0)
                 return 18;
             values.Replace(argv, slot, pattern);

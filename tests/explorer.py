@@ -199,3 +199,66 @@ with tempfile.TemporaryDirectory() as directory:
     history.write_text(json.dumps(state))
     assert dispatch(project, "run", id="one")["history"][0]["result"]["outcome"] == "passed"
     assert marker.exists()
+
+
+def check_browser_tree(depth, project_count):
+    """Exercise nested Playwright discovery without a browser or live project."""
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        collector = root / "collector.py"
+        collector.write_text(
+            """import json
+import sys
+
+if "--list" in sys.argv:
+    projects = [{"projectName": str(i)} for i in range(int(sys.argv[2]))]
+    spec = {"file": "a.b", "line": 4, "title": "a+b", "tests": projects}
+    suite = {"title": "inner", "specs": [spec]}
+    for index in range(int(sys.argv[1])):
+        suite = {"title": "outer", "suites": [suite]}
+    print(json.dumps({"errors": [], "suites": [suite]}, separators=(",", ":")))
+else:
+    print(json.dumps({"argv": sys.argv[3:], "stats": {"expected": 1, "skipped": 0, "flaky": 0}}))
+""", encoding="utf-8")
+        adapter = dict(id="web", kind="playwright", seconds=10,
+                       argv=[sys.executable, str(collector), str(depth), str(project_count)])
+        project = root / "tests.json"
+        project.write_text(json.dumps(dict(schema=1, project="Browser", adapters=[adapter])))
+        title = "outer " * depth + "inner a+b"
+        selected = f"web/{project_count - 1}/{title}"
+        requests = [dict(action="discover"), dict(action="run", id=selected)]
+        output = subprocess.check_output([binary, "explore", project], text=True, timeout=60,
+                                         input="".join(json.dumps(item) + "\n" for item in requests))
+        discovery, reply = map(json.loads, output.splitlines())
+        assert "catalog" in discovery, (depth, project_count, discovery.get("error"))
+        catalog = discovery["catalog"]
+        assert len(catalog) == project_count
+        assert catalog[-1]["id"] == selected
+        assert "argv" not in catalog[-1]
+        assert "history" in reply, reply.get("error")
+        result = reply["history"][-1]
+        assert result["result"]["outcome"] == "passed"
+        assert json.loads(result["result"]["evidence"][0]["text"])["argv"][-3:] == [
+            title.replace("+", r"\+") + "(?: @.*)?$", r"a\.b:4", f"--project={project_count - 1}"]
+
+
+check_browser_tree(18, 1)
+check_browser_tree(0, 2600)
+
+
+with tempfile.TemporaryDirectory() as directory:
+    # Each collector fits the capture limit. Together they used to require
+    # more than 4,096 host calls for quoting and registering individual cases.
+    root = Path(directory)
+    project = root / "tests.json"
+    collector = root / "playwright.py"
+    collector.write_text("""import json
+specs = [dict(file="a", line=i + 1, title=str(i), tests=[dict(projectName="")]) for i in range(700)]
+print(json.dumps(dict(errors=[], suites=[dict(title="file", specs=specs)]), separators=(",", ":")))
+""", encoding="utf-8")
+    adapters = [dict(id=name, kind="playwright", seconds=10, argv=[sys.executable, str(collector)])
+                for name in ("first", "second")]
+    project.write_text(json.dumps(dict(schema=1, project="Batch", adapters=adapters)))
+    catalog = dispatch(project, "discover")["catalog"]
+    assert len(catalog) == 1400
+    assert catalog[-1]["id"] == "second/file 699"

@@ -8,72 +8,96 @@ extern C {
 
 public Class Browser {
     /// <summary>Walk Playwright suites, preserving source location and browser project identity.</summary>
-    public static cint Collect(Ptr<Document> data, JsonDocument values, cint scope, cint spec, cint suites, cint prefix) {
-        cint size = values.Count(suites);
-        if (size < 0)
-            return 32;
-        cint i = 0;
-        while (i < size) {
-            cint suite = values.Item(suites, i);
-            cint title = values.Field(suite, "title");
-            cint label = values.Join(prefix, "", title);
-            cint nested = values.Join(label, " ", 0);
-            cint children = values.Field(suite, "suites");
-            if (children != 0) {
-                cint status = AppCall(data, "browser", spec, children, nested);
-                if (status != 0)
-                    return status;
-            }
-            cint specs = values.Field(suite, "specs");
-            cint total = values.Count(specs);
-            cint j = 0;
-            while (j < total) {
-                cint item = values.Item(specs, j);
-                cint file = values.Field(item, "file");
-                cint number = values.Field(item, "line");
-                cint line = values.Decimal(number);
-                cint location = values.Join(file, ":", line);
-                cint escaped = AppCall(data, "pattern", file, 0, 0);
-                cint path = values.Join(escaped, ":", line);
-                cint test = values.Field(item, "title");
-                cint name = values.Join(nested, "", test);
-                cint literal = AppCall(data, "pattern", name, 0, 0);
-                cint pattern = values.Join(literal, "(?: @.*)?$", 0);
-                cint projects = values.Field(item, "tests");
-                cint count = values.Count(projects);
-                cint k = 0;
-                while (k < count) {
-                    cint project = values.Item(projects, k);
-                    cint browser = values.Field(project, "projectName");
-                    cint length = values.ByteLength(browser);
-                    cint id = name;
-                    cint argv = values.Field(spec, "argv");
-                    values.Push(argv, "test");
-                    values.Push(argv, "--workers=1");
-                    values.Push(argv, "--no-deps");
-                    values.Push(argv, "--reporter=json");
-                    values.Push(argv, "--grep");
-                    values.Replace(argv, -1, pattern);
-                    values.Replace(argv, -1, path);
-                    if (length > 0) {
-                        id = values.Join(browser, "/", name);
-                        cint flag = values.Join(0, "--project=", browser);
-                        values.Replace(argv, -1, flag);
-                    }
-                    cint command = values.Clone(spec);
-                    values.SetField(command, "argv", argv);
-                    values.SetField(command, "name", id);
-                    values.SetField(command, "location", location);
-                    cint batch = values.Array();
-                    values.Append(batch, command);
-                    cint result = AppCall(data, "register", batch, 0, 0);
-                    if (result != 0)
-                        return result;
-                    k = k + 1;
+    public static cint Collect(Ptr<Document> data, JsonDocument values, cint scope, cint spec, cint rootSuites, cint rootPrefix) {
+        // Keep traversal frames in the request arena. Visit children before
+        // specs, without consuming a native handler call per suite.
+        cint suites = rootSuites;
+        cint prefix = rootPrefix;
+        cint parent = 0;
+        cint index = 0;
+        cint resumed = 0;
+        cint batch = values.Array();
+        cint batchSize = 0;
+        cint discovered = 0;
+        cint walking = 1;
+        while (walking == 1) {
+            cint size = values.Count(suites);
+            if (size < 0)
+                return 32;
+            if (index == size) {
+                if (parent == 0) {
+                    walking = 0;
+                } else {
+                    suites = values.IntegerField(parent, "suites");
+                    index = values.IntegerField(parent, "index");
+                    prefix = values.IntegerField(parent, "prefix");
+                    parent = values.IntegerField(parent, "parent");
+                    resumed = 1;
                 }
-                j = j + 1;
+            } else {
+                cint suite = values.Item(suites, index);
+                cint title = values.Field(suite, "title");
+                cint label = values.Join(prefix, "", title);
+                cint nested = values.Join(label, " ", 0);
+                cint children = values.Field(suite, "suites");
+                if (children != 0 && resumed == 0) {
+                    cint frame = values.Object();
+                    values.SetInteger(frame, "suites", suites);
+                    values.SetInteger(frame, "index", index);
+                    values.SetInteger(frame, "prefix", prefix);
+                    values.SetInteger(frame, "parent", parent);
+                    parent = frame;
+                    suites = children;
+                    prefix = nested;
+                    index = 0;
+                } else {
+                    resumed = 0;
+                    index = index + 1;
+                    cint specs = values.Field(suite, "specs");
+                    cint total = values.Count(specs);
+                    cint j = 0;
+                    while (j < total) {
+                        cint item = values.Item(specs, j);
+                        cint file = values.Field(item, "file");
+                        cint number = values.Field(item, "line");
+                        cint line = values.Decimal(number);
+                        cint location = values.Join(file, ":", line);
+                        cint test = values.Field(item, "title");
+                        cint name = values.Join(nested, "", test);
+                        cint projects = values.Field(item, "tests");
+                        cint count = values.Count(projects);
+                        cint k = 0;
+                        while (k < count) {
+                            cint project = values.Item(projects, k);
+                            cint browser = values.Field(project, "projectName");
+                            cint command = values.Clone(spec);
+                            values.SetField(command, "name", name);
+                            values.SetField(command, "location", location);
+                            values.SetField(command, "sourceFile", file);
+                            values.SetField(command, "sourceLine", line);
+                            values.SetField(command, "browser", browser);
+                            values.Append(batch, command);
+                            batchSize = batchSize + 1;
+                            discovered = discovered + 1;
+                            if (discovered > 4096)
+                                return 24;
+                            if (batchSize == 256) {
+                                cint status = AppCall(data, "register", batch, 0, 0);
+                                if (status != 0)
+                                    return status;
+                                batch = values.Array();
+                                batchSize = 0;
+                            }
+                            k = k + 1;
+                        }
+                        j = j + 1;
+                    }
+                }
             }
-            i = i + 1;
+        }
+        if (batchSize > 0) {
+            cint result = AppCall(data, "register", batch, 0, 0);
+            return result;
         }
         return 0;
     }

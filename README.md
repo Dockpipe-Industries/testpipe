@@ -176,9 +176,8 @@ Run the following after building. Supply the absolute DockPipe CLI path for
 managed tests. The browser checks require Playwright and its Chromium runtime.
 
 ```sh
-for suite in test package report native_command native_widgets adapter_text explorer; do
-    python3 "tests/$suite.py" native/testpipe
-done
+python3 tests/register_native.py native/testpipe native/qualification
+ctest --test-dir native/qualification --no-tests=error --output-on-failure
 python3 tests/managed.py native/testpipe "$DOCKPIPE_BIN"
 python3 tests/explorer.py native/testpipe "$DOCKPIPE_BIN"
 node tests/browser.cjs native/testpipe

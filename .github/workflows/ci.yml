@@ -81,7 +81,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: Dockpipe-Industries/pipekit
-          ref: f4b8d6ce8658158aa0f9b4886658e6e59b06c73a
+          ref: 9618e7184beaa65b80ba944f316c6a0e1b5bd579
           path: .ci/controls
           persist-credentials: false
       - name: Verify public inputs and export both forms
@@ -165,14 +165,13 @@ jobs:
             interpreter=python
             binary=native/Release/testpipe.exe
           fi
-          for suite in test package native_command native_widgets adapter_text explorer report; do
-            "$interpreter" "tests/$suite.py" "$binary"
-          done
+          "$interpreter" tests/register_native.py "$binary" native/qualification
+          ctest --test-dir native/qualification --no-tests=error --output-on-failure
       - name: Check out the generic package host
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: Dockpipe-Industries/dockpipe
-          ref: e9c6bf9fb4cb2c142e33c8235de2d4389a303884
+          ref: 9f03b6771a0e826ff45fea518fb3a3e5cc172011
           path: .ci/host
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5

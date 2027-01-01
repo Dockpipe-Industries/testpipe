@@ -90,6 +90,7 @@ public Class WorkbenchData {
             cint filter = values.IntegerField(model, "filter");
             cint collapsed = values.Field(model, "collapsed");
             cint visible = values.IntegerField(page, "visible");
+            cint membership = values.IntegerField(page, "membership");
             cint list = values.IntegerField(page, "rows");
             cint previous = values.IntegerField(page, "previous");
             cint hidden = values.IntegerField(page, "hidden");
@@ -131,6 +132,7 @@ public Class WorkbenchData {
                         values.SetField(leaf, "id", value);
                         values.Append(list, leaf);
                         values.Append(visible, value);
+                        values.Assign(membership, value, value);
                     }
                 }
                 index = index + 1;
@@ -150,6 +152,8 @@ public Class WorkbenchData {
         values.SetInteger(cursor, "entries", lookup);
         values.SetInteger(cursor, "latest", states);
         values.SetInteger(cursor, "visible", visible);
+        cint members = values.Object();
+        values.SetInteger(cursor, "membership", members);
         values.SetInteger(cursor, "rows", list);
         cint offset = 0;
         while (offset < length) {
@@ -167,15 +171,15 @@ public Class WorkbenchData {
         cint position = 0;
         while (position < marked) {
             cint candidate = values.ItemOrMissing(selected, position);
-            cint shown = values.Find(visible, candidate);
-            if (shown >= 0)
+            cint shown = values.Get(members, candidate);
+            if (shown != 0)
                 values.Append(retained, candidate);
             position = position + 1;
         }
         values.SetField(model, "selected", retained);
         cint current = values.Field(model, "current");
-        cint present = values.Find(visible, current);
-        if (present < 0) {
+        cint present = values.Get(members, current);
+        if (present == 0) {
             current = values.ItemOrMissing(visible, 0);
             values.SetField(model, "current", current);
             values.SetInteger(model, "attempt", 0);

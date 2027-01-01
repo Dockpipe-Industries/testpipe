@@ -103,7 +103,10 @@ public Class WorkbenchLog {
         cint top = y + tabs + 44;
         cint space = UiDifference(height, tabs + 44);
         UiPanel(ui, x, top, width, space, 4);
-        UiLog(ui, x + 10, top + 8, width + -20, space + -16, previous, output, changes);
+        // UiLog registers a wheel target that would otherwise outlive the overlay.
+        cint modal = values.IntegerField(model, "modal");
+        if (modal == 0)
+            UiLog(ui, x + 10, top + 8, width + -20, space + -16, previous, output, changes);
         cint summary = values.Join(title, "\n", meta);
         summary = values.Join(summary, "\n", output);
         UiDescribe(ui, summary);
